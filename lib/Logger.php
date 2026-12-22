@@ -15,8 +15,7 @@ class Logger
             self::cleanup($directory);
 
             $profileName = str_replace([' ', '/', '\\'], '_', (string) ($profile['name'] ?? ''));
-            $date = date('Y-m-d');
-            $file = $directory . '/' . $profileName . '-' . $date . '.log';
+            $file = $directory . '/' . $profileName . '-' . date('Y-m-d') . '.log';
 
             $record = array_merge([
                 'time' => date('c'),
@@ -35,7 +34,7 @@ class Logger
             }
 
             @file_put_contents($file, $message . PHP_EOL, FILE_APPEND | LOCK_EX);
-        } catch (\Throwable $exception) {
+        } catch (\Throwable) {
             return;
         }
     }

@@ -38,7 +38,6 @@ class ProfileMatcher
 
     private static function matches(string $path, string $prefix): bool
     {
-        $base = rtrim($prefix, '/');
-        return $path === $base || strpos($path, $prefix) === 0;
+        return $path === rtrim($prefix, '/') || strpos($path, $prefix) === 0;
     }
 }

@@ -7,21 +7,26 @@ class Guard
     public static function onPageStart(): void
     {
         $uri = $_SERVER['REQUEST_URI'] ?? '/';
-        $options = ProfileMatcher::select(
+        $profile = ProfileMatcher::select(
             ProfileRepository::list(),
             $uri
         );
-        if ($options === null) {
+        if ($profile === null) {
             return;
         }
-        $mode = $options['complexity_mode'];
+        self::checkComplexity($profile, $uri);
+    }
+
+    private static function checkComplexity(array $profile, string $uri): void
+    {
+        $mode = $profile['complexity_mode'];
         if ($mode === 'off') {
             return;
         }
 
-        $error = Settings::validate($options);
+        $error = Settings::validate($profile);
         if ($error !== null) {
-            Logger::write($options, [
+            Logger::write($profile, [
                 'event' => 'configuration_error',
                 'mode' => $mode,
                 'error' => $error,
@@ -31,17 +36,17 @@ class Guard
 
         $counts = ComplexityLimiter::measure(
             $uri,
-            $options['catalog_prefix'],
-            $options['filter_segment'],
-            $options['apply_segment']
+            $profile['catalog_prefix'],
+            $profile['filter_segment'],
+            $profile['apply_segment']
         );
-        $maxProperties = Settings::parseLimit($options['max_properties']);
-        $maxValues = Settings::parseLimit($options['max_values']);
+        $maxProperties = Settings::parseLimit($profile['max_properties']);
+        $maxValues = Settings::parseLimit($profile['max_values']);
         if (!ComplexityLimiter::exceeds($counts, $maxProperties, $maxValues)) {
             return;
         }
 
-        Logger::write($options, [
+        Logger::write($profile, [
             'event' => 'complexity_limit_exceeded',
             'mode' => $mode,
             'properties' => $counts['properties'],
@@ -56,14 +61,19 @@ class Guard
             return;
         }
 
+        self::reject(400, 'Request filter is too complex.');
+    }
+
+    private static function reject(int $status, string $message): void
+    {
         global $APPLICATION;
         if (isset($APPLICATION)) {
             $APPLICATION->RestartBuffer();
         }
         if (!headers_sent()) {
-            http_response_code(400);
+            http_response_code($status);
         }
-        echo 'Request filter is too complex.';
+        echo $message;
         exit;
     }
 }

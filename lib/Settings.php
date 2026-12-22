@@ -48,9 +48,7 @@ class Settings
 
     public static function parseLimit(string $value): ?int
     {
-        $digits = strspn($value, '0123456789');
-
-        if ($value === '' || $digits !== strlen($value)) {
+        if ($value === '' || strspn($value, '0123456789') !== strlen($value)) {
             return null;
         }
 

@@ -113,8 +113,7 @@ if ($isEditor) {
     </form>
     <?php
 } else {
-    $tableId = 'tbl_oleg4cy_requestguard_profiles';
-    $list = new CAdminList($tableId);
+    $list = new CAdminList('tbl_oleg4cy_requestguard_profiles');
     $list->AddHeaders([
         ['id' => 'NAME', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_PROFILE_NAME'), 'default' => true],
         ['id' => 'CATALOG_PREFIX', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_CATALOG_PREFIX'), 'default' => true],
