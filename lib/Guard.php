@@ -6,7 +6,13 @@ class Guard
 {
     public static function onPageStart(): void
     {
-        $options = Settings::read();
+        $options = ProfileMatcher::select(
+            ProfileRepository::list(),
+            $_SERVER['REQUEST_URI'] ?? '/'
+        );
+        if ($options === null) {
+            return;
+        }
         $mode = $options['complexity_mode'];
         if ($mode === 'off') {
             return;

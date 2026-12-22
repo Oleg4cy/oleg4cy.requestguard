@@ -2,38 +2,12 @@
 
 namespace Oleg4cy\RequestGuard;
 
-use Bitrix\Main\Config\Option;
-
 class Settings
 {
     public const MODULE_ID = 'oleg4cy.requestguard';
     public const MODES = ['off', 'monitor', 'enforce'];
 
     private const FIELDS = ['catalog_prefix', 'filter_segment', 'apply_segment', 'max_properties', 'max_values'];
-
-    public static function read(): array
-    {
-        $settings = [];
-        foreach (array_merge(['complexity_mode'], self::FIELDS) as $name) {
-            $settings[$name] = Option::get(self::MODULE_ID, $name, '', '');
-        }
-
-        return $settings;
-    }
-
-    public static function save(array $settings): ?string
-    {
-        $error = self::validate($settings);
-        if ($error !== null) {
-            return $error;
-        }
-
-        foreach (array_merge(['complexity_mode'], self::FIELDS) as $name) {
-            Option::set(self::MODULE_ID, $name, $settings[$name]);
-        }
-
-        return null;
-    }
 
     public static function validate(array $options): ?string
     {

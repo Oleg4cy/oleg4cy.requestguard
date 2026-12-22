@@ -33,3 +33,12 @@ $MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_PROPERTIES'] =
     'Максимальное число свойств должно быть положительным целым числом в диапазоне целых чисел PHP.';
 $MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_VALUES'] =
     'Максимальное число значений должно быть положительным целым числом в диапазоне целых чисел PHP.';
+$MESS['OLEG4CY_REQUESTGUARD_PROFILE_NAME'] = 'Название профиля';
+$MESS['OLEG4CY_REQUESTGUARD_PROFILE_TAB'] = 'Параметры профиля';
+$MESS['OLEG4CY_REQUESTGUARD_CREATE'] = 'Создать профиль';
+$MESS['OLEG4CY_REQUESTGUARD_EDIT'] = 'Изменить';
+$MESS['OLEG4CY_REQUESTGUARD_DELETE'] = 'Удалить';
+$MESS['OLEG4CY_REQUESTGUARD_PROFILE_NOT_FOUND'] = 'Профиль не найден.';
+$MESS['OLEG4CY_REQUESTGUARD_REQUIRED_NAME'] = 'Укажите название профиля.';
+$MESS['OLEG4CY_REQUESTGUARD_DUPLICATE_PREFIX'] = 'Профиль с таким префиксом пути уже существует.';
+$MESS['OLEG4CY_REQUESTGUARD_PROFILE_TOO_LARGE'] = 'Данные профиля превышают допустимый размер настройки Битрикс.';

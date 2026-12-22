@@ -2,6 +2,7 @@
 
 use Oleg4cy\RequestGuard\ComplexityLimiter;
 use Oleg4cy\RequestGuard\Settings;
+use Oleg4cy\RequestGuard\ProfileMatcher;
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -10,6 +11,7 @@ if (PHP_SAPI !== 'cli') {
 
 require dirname(__DIR__) . '/lib/ComplexityLimiter.php';
 require dirname(__DIR__) . '/lib/Settings.php';
+require dirname(__DIR__) . '/lib/ProfileMatcher.php';
 
 function check(bool $condition, string $message): void
 {
@@ -50,12 +52,15 @@ check(
     'uses the first marker and preserves nonoverlapping delimiters'
 );
 
-require dirname(__DIR__) . '/default_option.php';
-
-$defaults = $oleg4cy_requestguard_default_option;
-check(Settings::validate($defaults) === null, 'accepts empty settings while off');
+check(Settings::validate([
+    'complexity_mode' => 'off', 'catalog_prefix' => '', 'filter_segment' => '',
+    'apply_segment' => '', 'max_properties' => '', 'max_values' => '',
+]) === null, 'accepts empty settings while off');
 check(
-    Settings::validate(['complexity_mode' => 'monitor'] + $defaults)
+    Settings::validate([
+        'complexity_mode' => 'monitor', 'catalog_prefix' => '', 'filter_segment' => '',
+        'apply_segment' => '', 'max_properties' => '', 'max_values' => '',
+    ])
         === 'OLEG4CY_REQUESTGUARD_REQUIRED_CATALOG_PREFIX',
     'requires all settings in monitor mode'
 );
@@ -90,9 +95,21 @@ check(
 
 check(Settings::parseLimit('02') === 2, 'converts a validated limit with leading zeroes');
 check(
-    Settings::save(['max_values' => '0'] + $settings)
-        === Settings::validate(['max_values' => '0'] + $settings),
-    'rejects invalid settings before calling Bitrix'
+    ProfileMatcher::select([
+        ['name' => 'base', 'catalog_prefix' => '/shop/', 'complexity_mode' => 'monitor'],
+        ['name' => 'nested', 'catalog_prefix' => '/shop/tools/', 'complexity_mode' => 'enforce'],
+    ], '/shop/tools/item/?x=1')['name'] === 'nested',
+    'selects the longest matching path prefix'
+);
+check(
+    ProfileMatcher::select([
+        ['name' => 'base', 'catalog_prefix' => '/shop/', 'complexity_mode' => 'monitor'],
+    ], '/shopping/item') === null,
+    'matches complete path segments'
+);
+check(
+    ProfileMatcher::normalize('/shop///') === '/shop/',
+    'normalizes prefixes consistently'
 );
 
 echo "Complexity and settings tests passed.\n";
