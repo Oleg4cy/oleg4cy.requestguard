@@ -21,7 +21,11 @@ class Guard
 
         $error = Settings::validate($options);
         if ($error !== null) {
-            AddMessage2Log('RequestGuard configuration error: ' . $error, Settings::MODULE_ID);
+            Logger::write($options, [
+                'event' => 'configuration_error',
+                'mode' => $mode,
+                'error' => $error,
+            ]);
             return;
         }
 
@@ -31,20 +35,24 @@ class Guard
             $options['filter_segment'],
             $options['apply_segment']
         );
-        if (!ComplexityLimiter::exceeds(
-            $counts,
-            Settings::parseLimit($options['max_properties']),
-            Settings::parseLimit($options['max_values'])
-        )) {
+        $maxProperties = Settings::parseLimit($options['max_properties']);
+        $maxValues = Settings::parseLimit($options['max_values']);
+        if (!ComplexityLimiter::exceeds($counts, $maxProperties, $maxValues)) {
             return;
         }
 
+        Logger::write($options, [
+            'event' => 'complexity_limit_exceeded',
+            'mode' => $mode,
+            'properties' => $counts['properties'],
+            'values' => $counts['values'],
+            'max_properties' => $maxProperties,
+            'max_values' => $maxValues,
+            'ip' => $_SERVER['REMOTE_ADDR'] ?? '',
+            'uri' => $uri,
+        ]);
+
         if ($mode === 'monitor') {
-            AddMessage2Log(
-                'RequestGuard complexity limit exceeded: properties=' . $counts['properties']
-                    . ', values=' . $counts['values'],
-                Settings::MODULE_ID
-            );
             return;
         }
 
