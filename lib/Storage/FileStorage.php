@@ -5,6 +5,7 @@ namespace Oleg4cy\RequestGuard\Storage;
 use Oleg4cy\RequestGuard\Vendor\Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Oleg4cy\RequestGuard\Vendor\Symfony\Component\Lock\LockFactory;
 use Oleg4cy\RequestGuard\Vendor\Symfony\Component\Lock\Store\FlockStore;
+use Oleg4cy\RequestGuard\Vendor\Symfony\Component\Semaphore\SemaphoreFactory;
 use RuntimeException;
 
 class FileStorage
@@ -37,5 +38,10 @@ class FileStorage
     public function getLockFactory(): LockFactory
     {
         return $this->lockFactory;
+    }
+
+    public function getSemaphoreFactory(): SemaphoreFactory
+    {
+        return new SemaphoreFactory(new FileSemaphoreStore($this->cache, $this->lockFactory));
     }
 }
