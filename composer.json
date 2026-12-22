@@ -1,0 +1,19 @@
+{
+  "name": "oleg4cy/requestguard",
+  "description": "Bitrix RequestGuard module",
+  "type": "library",
+  "require": {
+    "php": ">=8.2",
+    "symfony/cache": "^7.4",
+    "symfony/lock": "^7.4",
+    "symfony/rate-limiter": "^7.4",
+    "symfony/semaphore": "^7.4"
+  },
+  "require-dev": {
+    "humbug/php-scoper": "^0.18"
+  },
+  "config": {
+    "platform": { "php": "8.2.0" },
+    "sort-packages": true
+  }
+}
