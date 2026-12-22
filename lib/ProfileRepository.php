@@ -29,11 +29,17 @@ class ProfileRepository
         return self::list()[$id] ?? null;
     }
 
-    public static function create(array $profile): ?string
+    public static function create(array $profile, ?string &$id = null): ?string
     {
         $profile['id'] = bin2hex(random_bytes(8));
 
-        return self::save($profile);
+        $error = self::save($profile);
+
+        if ($error === null) {
+            $id = $profile['id'];
+        }
+
+        return $error;
     }
 
     public static function update(string $id, array $profile): ?string

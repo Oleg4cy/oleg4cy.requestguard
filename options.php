@@ -41,11 +41,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             foreach ($fields as $field) {
                 $profile[$field] = $_POST[$field] ?? null;
             }
-            $error = $postedId === ''
-                ? ProfileRepository::create($profile)
-                : ProfileRepository::update($postedId, $profile);
+            if ($postedId === '') {
+                $error = ProfileRepository::create($profile, $postedId);
+            } else {
+                $error = ProfileRepository::update($postedId, $profile);
+            }
             if ($error === null) {
-                LocalRedirect($baseUrl);
+                $redirectUrl = $baseUrl;
+
+                if (isset($_POST['apply'])) {
+                    $redirectUrl .= '&profile=' . urlencode($postedId);
+                }
+
+                LocalRedirect($redirectUrl);
             }
             $message = $error;
             $id = $postedId;
