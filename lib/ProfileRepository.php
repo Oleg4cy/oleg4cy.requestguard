@@ -31,10 +31,9 @@ class ProfileRepository
 
     public static function create(array $profile): ?string
     {
-        $id = bin2hex(random_bytes(8));
-        $profile['id'] = $id;
-        $error = self::save($profile);
-        return $error;
+        $profile['id'] = bin2hex(random_bytes(8));
+
+        return self::save($profile);
     }
 
     public static function update(string $id, array $profile): ?string
@@ -60,10 +59,11 @@ class ProfileRepository
         if ($error !== null) {
             return $error;
         }
+        $catalogPrefix = ProfileMatcher::normalize($profile['catalog_prefix']);
+
         foreach (self::list() as $existing) {
             if (($existing['id'] ?? null) !== $profile['id']
-                && ProfileMatcher::normalize($existing['catalog_prefix'])
-                    === ProfileMatcher::normalize($profile['catalog_prefix'])) {
+                && ProfileMatcher::normalize($existing['catalog_prefix']) === $catalogPrefix) {
                 return 'OLEG4CY_REQUESTGUARD_DUPLICATE_PREFIX';
             }
         }

@@ -32,18 +32,13 @@ class Settings
                 continue;
             }
 
-            $isPrefix = $name === 'catalog_prefix';
-            $path = $isPrefix ? $value : '/' . $value;
-            $parts = explode('/', trim($path, '/'));
-            if (
-                $path[0] !== '/'
-                || (!$isPrefix && strpos($value, '/') !== false)
-                || strpbrk($path, " \\?#") !== false
-                || strpos($path, '//') !== false
-                || parse_url($path, PHP_URL_PATH) !== $path
-                || in_array('.', $parts, true)
-                || in_array('..', $parts, true)
-            ) {
+            if ($name === 'catalog_prefix') {
+                $valid = self::validPath($value);
+            } else {
+                $valid = self::validateSegment($value);
+            }
+
+            if (!$valid) {
                 return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($name);
             }
         }
@@ -53,12 +48,27 @@ class Settings
 
     public static function parseLimit(string $value): ?int
     {
-        if (strspn($value, '0123456789') !== strlen($value)) {
+        $digits = strspn($value, '0123456789');
+
+        if ($value === '' || $digits !== strlen($value)) {
             return null;
         }
 
         $number = filter_var(ltrim($value, '0'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
         return $number === false ? null : $number;
+    }
+
+    private static function validateSegment(string $value): bool
+    {
+        return strpos($value, '/') === false && self::validPath('/' . $value);
+    }
+
+    private static function validPath(string $path): bool
+    {
+        $parts = explode('/', trim($path, '/'));
+        return $path[0] === '/' && strpbrk($path, " \\?#") === false
+            && strpos($path, '//') === false && parse_url($path, PHP_URL_PATH) === $path
+            && !in_array('.', $parts, true) && !in_array('..', $parts, true);
     }
 }

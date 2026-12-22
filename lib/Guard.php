@@ -6,9 +6,10 @@ class Guard
 {
     public static function onPageStart(): void
     {
+        $uri = $_SERVER['REQUEST_URI'] ?? '/';
         $options = ProfileMatcher::select(
             ProfileRepository::list(),
-            $_SERVER['REQUEST_URI'] ?? '/'
+            $uri
         );
         if ($options === null) {
             return;
@@ -25,7 +26,7 @@ class Guard
         }
 
         $counts = ComplexityLimiter::measure(
-            $_SERVER['REQUEST_URI'] ?? '/',
+            $uri,
             $options['catalog_prefix'],
             $options['filter_segment'],
             $options['apply_segment']

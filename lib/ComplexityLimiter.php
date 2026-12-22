@@ -11,8 +11,7 @@ class ComplexityLimiter
         string $applySegment
     ): ?array {
         $path = parse_url($path, PHP_URL_PATH) ?: '/';
-        $prefix = '/' . trim($catalogPrefix, '/');
-        $prefix = $prefix === '/' ? $prefix : $prefix . '/';
+        $prefix = ProfileMatcher::normalize($catalogPrefix);
         if (strncmp($path, $prefix, strlen($prefix)) !== 0) {
             return null;
         }
@@ -37,19 +36,23 @@ class ComplexityLimiter
         $filterPath = substr($relative, $start + strlen($marker));
         foreach (explode('/', trim($filterPath, '/')) as $part) {
             // parse_url replaces control bytes, so NUL can only come from a delimiter.
-            $elements = explode("\0", strtr($part, [
+            $normalized = strtr($part, [
                 '-from-' => "\0",
                 '-to-' => "\0",
                 '-is-' => "\0",
                 '-or-' => "\0",
-            ]));
+            ]);
+            $elements = explode("\0", $normalized);
             if ($elements[0] === '') {
                 continue;
             }
 
-            $propertyValues = count(array_filter(array_slice($elements, 1), static function (string $value): bool {
-                return $value !== '';
-            }));
+            $propertyValues = 0;
+            foreach ($elements as $index => $value) {
+                if ($index > 0 && $value !== '') {
+                    $propertyValues++;
+                }
+            }
             if ($propertyValues > 0) {
                 $properties++;
                 $values += $propertyValues;

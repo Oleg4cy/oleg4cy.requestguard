@@ -17,8 +17,10 @@ class ProfileMatcher
             if ($prefix === '' || !self::matches($path, $prefix)) {
                 continue;
             }
-            if (strlen($prefix) > $longest) {
-                $longest = strlen($prefix);
+            $length = strlen($prefix);
+
+            if ($length > $longest) {
+                $longest = $length;
                 $selected = $profile;
             }
         }
