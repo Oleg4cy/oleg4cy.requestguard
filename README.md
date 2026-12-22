@@ -1,27 +1,57 @@
 # Oleg4cy Request Guard
 
-## Event selection
+Все PHP-файлы модуля должны соответствовать стандарту [PSR-12](https://www.php-fig.org/psr/psr-12/).
 
-Use the `main:OnPageStart` event as the guard entry point. In this checkout, `bitrix/modules/main/include.php` dispatches `OnPageStart` at lines 181–188, then dispatches `OnBeforeProlog` at lines 529–536. `bitrix/modules/main/include/prolog_before.php` loads that file at line 19. The site header at `bitrix/header.php:1` includes the main prolog, and `catalog/index.php:1` includes the site header before `catalog/index.php:16` invokes `bitrix:catalog`.
+## Ответственность классов
 
-Therefore `OnPageStart` can inspect request filter parameters and stop the request before the catalog component runs. `OnBeforeProlog` also precedes the catalog component, but runs later in the main lifecycle and offers no advantage for this gate. This ordering is verified against the checked-in Bitrix source; other Bitrix versions should be checked separately.
+- `Guard` обрабатывает событие `OnPageStart`, вызывает проверку сложности и применяет выбранный режим.
+- `ComplexityLimiter` разбирает путь запроса и подсчитывает свойства и значения методом `measure()`, затем сравнивает их с пределами методом `exceeds()`.
+- `Settings` читает параметры через API Битрикс, проверяет конфигурацию целиком методом `validate()` перед сохранением
+  и преобразует числовые пределы. Значения по умолчанию определены в `default_option.php`.
 
-A normal catalog AJAX request that enters through the regular Bitrix prolog will also trigger `OnPageStart`. This is an architectural inference from the common prolog lifecycle, not a guarantee for every AJAX endpoint: endpoints that bootstrap differently or bypass the prolog are not covered. Verify each required AJAX route in this deployment.
+## Настройка в административной части
 
-## Minimal architecture
+1. Войдите в административную часть Битрикс под учётной записью администратора.
+2. Откройте «Настройки → Настройки продукта → Настройки модулей» и выберите **Защита запросов**.
+3. На вкладке **Защита запросов** укажите префикс и сегменты из шаблона ЧПУ каталога, затем задайте оба предела.
+4. Выберите режим **Выключено**, **Мониторинг** или **Блокировка** и нажмите **Сохранить**. При ошибке конфигурации форма покажет причину и не сохранит изменения.
 
-Register one module event handler for `main:OnPageStart`. The handler should:
+| Параметр | Значение по умолчанию | Назначение |
+| --- | --- | --- |
+| Режим работы (`complexity_mode`) | `off` | Режим работы |
+| Префикс пути каталога (`catalog_prefix`) | Пусто | Абсолютный путь каталога без домена, строки запроса или фрагмента |
+| Сегмент начала фильтра (`filter_segment`) | Пусто | Один сегмент пути, открывающий параметры фильтра |
+| Завершающий сегмент фильтра (`apply_segment`) | Пусто | Один завершающий сегмент пути |
+| Максимальное число свойств (`max_properties`) | Пусто | Положительное целое число, предел числа сегментов свойств |
+| Максимальное число значений (`max_values`) | Пусто | Положительное целое число, предел числа значений и границ диапазонов |
 
-1. Recognize catalog filter requests and measure filter complexity (for example, parameter count and value sizes).
-2. Apply request rate limits and concurrent request limits using a shared storage adapter.
-3. In monitor mode, record decisions and continue; in enforcement mode, return an appropriate rejection before component execution.
-4. Use Redis when configured and available, with a local filesystem fallback. Filesystem storage is local to one host and therefore does not coordinate limits across multiple web servers.
+В режиме `off` проверка запросов отключена. В режиме `monitor` превышение любого предела записывается
+в журнал Битрикс с подсчитанными числами, а обработка запроса продолжается. В режиме `enforce` превышение
+любого предела прерывает обработку с HTTP 400. Для обоих активных режимов обязательны все поля.
+Если в Битрикс уже сохранена недопустимая конфигурация, страница настроек покажет ошибку, а обработчик
+запишет её в журнал и продолжит обработку запроса без проверки сложности.
 
-Use native Bitrix module/event registration and standard PHP functionality. Keep configuration small and avoid external dependencies.
+## Поддерживаемые запросы
 
-## Module files
+Обработчик `main:OnPageStart` проверяет путь запроса под заданным префиксом каталога. Поддерживаемая
+структура ЧПУ содержит необязательные сегменты раздела, сегмент начала фильтра, непустую часть фильтра
+и завершающий сегмент. Конечный слеш необязателен. Регистр и URL-кодирование учитываются в том виде,
+в котором они переданы в пути. Строка запроса игнорируется.
 
-- `install/index.php` — register/unregister the module and `main:OnPageStart` event handler.
-- `install/version.php` — module version metadata (0.1.0).
-- `lib/Guard.php` — event handler class `Oleg4cy\RequestGuard\Guard`.
-- `README.md` — module notes.
+Например, при префиксе `/shop/` и сегментах `pick` и `show` путь
+`/shop/s/pick/a-is-1-or-2/b-from-3-to-4/show/` содержит два сегмента свойств и четыре значения.
+Разделители `-is-`, `-or-`, `-from-` и `-to-` учитываются слева направо. Пустые значения
+и сегменты без имени свойства или значений пропускаются. Повторяющиеся свойства в разных сегментах
+считаются отдельно. Сегмент `clear` даёт нулевые значения.
+
+Проверка использует только синтаксис пути. Она не обращается к инфоблокам, не проверяет существование
+свойств и значений и не обрабатывает параметры фильтра из тела запроса или строки запроса.
+Для AJAX-запросов действуют те же требования к пути и запуску события `OnPageStart`.
+
+## Проверка
+
+Из корня модуля запустите:
+
+```sh
+php tests/complexity.php
+```
