@@ -1,8 +1,10 @@
 <?php
 
-namespace Oleg4cy\RequestGuard;
+namespace Oleg4cy\RequestGuard\Limiter;
 
-class ComplexityLimiter
+use Oleg4cy\RequestGuard\ProfileMatcher;
+
+class Complexity
 {
     public static function measure(
         string $path,

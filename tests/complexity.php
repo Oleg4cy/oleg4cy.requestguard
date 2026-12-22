@@ -1,6 +1,6 @@
 <?php
 
-use Oleg4cy\RequestGuard\ComplexityLimiter;
+use Oleg4cy\RequestGuard\Limiter\Complexity;
 use Oleg4cy\RequestGuard\Settings;
 use Oleg4cy\RequestGuard\ProfileMatcher;
 
@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-require dirname(__DIR__) . '/lib/ComplexityLimiter.php';
+require dirname(__DIR__) . '/lib/Limiter/Complexity.php';
 require dirname(__DIR__) . '/lib/Settings.php';
 require dirname(__DIR__) . '/lib/ProfileMatcher.php';
 
@@ -22,7 +22,7 @@ function check(bool $condition, string $message): void
 }
 
 $measure = static function (string $path): ?array {
-    return ComplexityLimiter::measure($path, '/shop/', 'pick', 'show');
+    return Complexity::measure($path, '/shop/', 'pick', 'show');
 };
 
 check(
@@ -37,9 +37,9 @@ check($measure('/other/pick/a-is-1/show/') === null, 'ignores unrelated route');
 check($measure('/shop/s/') === null, 'ignores ordinary catalog route');
 
 $counts = $measure('/shop/pick/a-is-1-or-2/b-to-8/show/');
-check(!ComplexityLimiter::exceeds($counts, 2, 3), 'accepts values on configured boundaries');
-check(ComplexityLimiter::exceeds($counts, 1, 3), 'rejects excess properties');
-check(ComplexityLimiter::exceeds($counts, 2, 2), 'rejects excess values');
+check(!Complexity::exceeds($counts, 2, 3), 'accepts values on configured boundaries');
+check(Complexity::exceeds($counts, 1, 3), 'rejects excess properties');
+check(Complexity::exceeds($counts, 2, 2), 'rejects excess values');
 check($measure('/shop/pick/clear/show/') === ['properties' => 0, 'values' => 0], 'accepts clear filter');
 check($measure('/shop/pick//show/') === null, 'requires a nonempty filter path');
 check($measure('/shop/filter/a-is-1/apply/') === null, 'requires the configured segments');

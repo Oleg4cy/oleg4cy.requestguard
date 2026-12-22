@@ -2,6 +2,8 @@
 
 namespace Oleg4cy\RequestGuard;
 
+use Oleg4cy\RequestGuard\Limiter\Complexity;
+
 class Guard
 {
     public static function onPageStart(): void
@@ -34,7 +36,7 @@ class Guard
             return;
         }
 
-        $counts = ComplexityLimiter::measure(
+        $counts = Complexity::measure(
             $uri,
             $profile['catalog_prefix'],
             $profile['filter_segment'],
@@ -42,7 +44,7 @@ class Guard
         );
         $maxProperties = Settings::parseLimit($profile['max_properties']);
         $maxValues = Settings::parseLimit($profile['max_values']);
-        if (!ComplexityLimiter::exceeds($counts, $maxProperties, $maxValues)) {
+        if (!Complexity::exceeds($counts, $maxProperties, $maxValues)) {
             return;
         }
 
