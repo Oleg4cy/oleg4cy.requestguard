@@ -18,7 +18,7 @@ class FileStorage
         $storageDirectory = rtrim($storageDirectory, '/');
         foreach (['', '/cache', '/locks'] as $suffix) {
             $directory = $storageDirectory . $suffix;
-            if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+            if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
                 throw new RuntimeException('Unable to create storage directory: ' . $directory);
             }
             if (!is_writable($directory)) {

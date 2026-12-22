@@ -54,3 +54,13 @@ php tests/file-semaphore.php
 ## Сборка зависимостей
 
 Зависимости Symfony и PHP-Scoper устанавливаются Composer в среде сборки. Выполните `./build-dependencies.sh`; изолированный автозагрузчик будет создан в `build/vendor/autoload.php`. Каталоги `vendor` и `build` не включаются в Git. В production распространяйте каталог `build` вместе с модулем; Composer и PHP-Scoper там не требуются.
+
+## Redis storage
+
+`RedisStorage` accepts a connected native `\\Redis` instance: `new RedisStorage($redis)`. The PHP Redis extension is required. `getCache()` returns the Symfony Redis cache adapter; `getLockFactory()` and `getSemaphoreFactory()` return the corresponding factories. The cache uses the `requestguard` namespace. Lock and semaphore resource names are not automatically prefixed; resource namespacing will be handled during limiter integration.
+
+Run the standalone Redis test with `REDIS_HOST`, `REDIS_PORT` and optional `REDIS_PASSWORD` set:
+
+```sh
+php tests/redis-storage.php
+```
