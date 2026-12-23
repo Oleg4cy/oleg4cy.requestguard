@@ -2,6 +2,7 @@
 
 namespace Oleg4cy\RequestGuard;
 
+use Bitrix\Main\Config\Configuration;
 use Bitrix\Main\Config\Option;
 
 class Settings
@@ -28,6 +29,41 @@ class Settings
         }
 
         return $values;
+    }
+
+    public static function getBitrixRedisConfig(): ?array
+    {
+        $config = Configuration::getValue('cache');
+        if (!is_array($config) || ($config['type'] ?? null) !== 'redis') {
+            return null;
+        }
+
+        $servers = [];
+        if (isset($config['redis']['host'])) {
+            $servers[] = [
+                'host' => $config['redis']['host'],
+                'port' => $config['redis']['port'] ?? 6379,
+            ];
+        }
+        if (isset($config['servers']) && is_array($config['servers'])) {
+            $servers = array_merge($servers, $config['servers']);
+        }
+        if (count($servers) !== 1 || !is_array($servers[0])) {
+            return null;
+        }
+
+        $host = $servers[0]['host'] ?? null;
+        $port = filter_var($servers[0]['port'] ?? null, FILTER_VALIDATE_INT);
+        if (!is_string($host) || trim($host) === '' || $port === false || $port < 1 || $port > 65535) {
+            return null;
+        }
+
+        return [
+            'redis_host' => $host,
+            'redis_port' => (string) $port,
+            'redis_database' => '0',
+            'redis_password' => '',
+        ];
     }
 
     public static function validateStorage(array $values): ?string

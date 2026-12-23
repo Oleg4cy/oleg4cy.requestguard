@@ -2,6 +2,7 @@
 
 use Bitrix\Main\Loader;
 use Bitrix\Main\Localization\Loc;
+use Bitrix\Main\Page\Asset;
 use Oleg4cy\RequestGuard\ProfileRepository;
 use Oleg4cy\RequestGuard\Settings;
 
@@ -13,6 +14,8 @@ Loc::loadMessages(__FILE__);
 
 $fields = ['complexity_mode', 'catalog_prefix', 'filter_segment', 'apply_segment', 'max_properties', 'max_values'];
 $profiles = ProfileRepository::list();
+$storage = Settings::getStorage();
+$bitrixRedisConfig = Settings::getBitrixRedisConfig();
 $id = is_string($_GET['profile'] ?? null) ? $_GET['profile'] : '';
 $isEditor = isset($_GET['edit']) || $id !== '';
 $profile = $profiles[$id] ?? [
@@ -32,6 +35,34 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $message = 'OLEG4CY_REQUESTGUARD_SESSION_EXPIRED';
     } else {
         $action = $_POST['requestguard_action'] ?? '';
+        if ($action === 'save_storage') {
+            $storageValues = [];
+            foreach (Settings::STORAGE_DEFAULTS as $name => $_) {
+                $storageValues[$name] = $_POST[$name] ?? '';
+            }
+
+            if (isset($_POST['clear_redis_password'])) {
+                $storageValues['redis_password'] = '';
+            } elseif ($storageValues['redis_password'] === '') {
+                $bitrixRedisConfig = Settings::getBitrixRedisConfig();
+                $useBitrixPassword = isset($_POST['use_bitrix_redis_password'])
+                    && $storageValues['storage_driver'] === 'redis';
+                $storageValues['redis_password'] = $useBitrixPassword
+                    && $bitrixRedisConfig !== null
+                    && $bitrixRedisConfig['redis_password'] !== ''
+                    ? $bitrixRedisConfig['redis_password']
+                    : $storage['redis_password'];
+            }
+
+            $error = Settings::saveStorage($storageValues);
+            if ($error === null) {
+                LocalRedirect($baseUrl . '&requestguard_main_tabs_active_tab=storage');
+            }
+
+            $message = $error;
+            $storage = $storageValues;
+            $storage['redis_password'] = '';
+        }
         $postedId = is_string($_POST['profile'] ?? null) ? $_POST['profile'] : '';
         if ($action === 'delete' && $postedId !== '') {
             ProfileRepository::delete($postedId);
@@ -66,95 +97,65 @@ if ($message !== '') {
     CAdminMessage::ShowMessage(Loc::getMessage($message));
 }
 
+$modulePath = str_replace(rtrim($_SERVER['DOCUMENT_ROOT'], '/'), '', __DIR__);
+?>
+<link rel="stylesheet" href="<?= htmlspecialcharsbx($modulePath . '/layout/styles.css') ?>">
+<?php
+Asset::getInstance()->addJs(str_replace(rtrim($_SERVER['DOCUMENT_ROOT'], '/'), '', __DIR__) . '/layout/storage-settings.js');
+
 if ($isEditor) {
-    $formUrl = $baseUrl . ($id !== '' ? '&profile=' . urlencode($id) : '&edit=Y');
     $tabControl = new CAdminTabControl('requestguard_profile_tabs', [
         ['DIV' => 'profile', 'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_PROFILE_TAB'), 'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_PROFILE_TAB')],
     ]);
-    ?>
-    <?php if ($id !== '') : ?>
+    $formUrl = $baseUrl . ($id !== '' ? '&profile=' . urlencode($id) : '&edit=Y');
+    if ($id !== '') {
+        ?>
         <form id="requestguard-delete-form" method="post" action="<?= htmlspecialcharsbx($formUrl) ?>">
             <?= bitrix_sessid_post() ?>
             <input type="hidden" name="profile" value="<?= htmlspecialcharsbx($id) ?>">
         </form>
-    <?php endif; ?>
+        <?php
+    }
+    ?>
     <form method="post" action="<?= htmlspecialcharsbx($formUrl) ?>">
         <?= bitrix_sessid_post() ?>
         <input type="hidden" name="profile" value="<?= htmlspecialcharsbx($id) ?>">
-        <?php $tabControl->Begin(); ?>
-        <?php $tabControl->BeginNextTab(); ?>
-        <tr>
-            <td width="40%"><label for="name"><?= htmlspecialcharsbx(Loc::getMessage('OLEG4CY_REQUESTGUARD_PROFILE_NAME')) ?></label></td>
-            <td><input type="text" id="name" name="name" value="<?= htmlspecialcharsbx((string) $profile['name']) ?>"></td>
-        </tr>
-        <?php foreach ($fields as $field) : ?>
-            <tr>
-                <td width="40%"><label for="<?= htmlspecialcharsbx($field) ?>"><?= htmlspecialcharsbx(Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_' . strtoupper($field))) ?></label></td>
-                <td>
-                    <?php if ($field === 'complexity_mode') : ?>
-                        <select id="complexity_mode" name="complexity_mode">
-                            <?php foreach (Settings::MODES as $mode) : ?>
-                                <option value="<?= htmlspecialcharsbx($mode) ?>"<?= $profile[$field] === $mode ? ' selected' : '' ?>><?= htmlspecialcharsbx(Loc::getMessage('OLEG4CY_REQUESTGUARD_MODE_' . strtoupper($mode))) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    <?php else : ?>
-                        <input type="text" id="<?= htmlspecialcharsbx($field) ?>" name="<?= htmlspecialcharsbx($field) ?>" value="<?= htmlspecialcharsbx((string) $profile[$field]) ?>">
-                    <?php endif; ?>
-                </td>
-            </tr>
-        <?php endforeach; ?>
-        <?php $tabControl->Buttons(['back_url' => $baseUrl]); ?>
         <input type="hidden" name="requestguard_action" value="save">
-        <a class="adm-btn" href="<?= htmlspecialcharsbx($baseUrl . '&edit=Y') ?>">Создать новый профиль</a>
-        <?php if ($id !== '') : ?>
-            <button type="submit" class="adm-btn requestguard-delete" form="requestguard-delete-form" name="requestguard_action" value="delete" onclick="return confirm('Удалить профиль?');"><?= htmlspecialcharsbx(Loc::getMessage('OLEG4CY_REQUESTGUARD_DELETE')) ?></button>
-        <?php endif; ?>
-        <?php $tabControl->End(); ?>
+    <?php
+    $tabControl->Begin();
+    $tabControl->BeginNextTab();
+    require __DIR__ . '/layout/profile-editor.php';
+    $tabControl->Buttons(['back_url' => $baseUrl]);
+    if ($id !== '') {
+        ?>
+        <button type="submit" class="adm-btn requestguard-delete" form="requestguard-delete-form" name="requestguard_action" value="delete" onclick="return confirm('Удалить профиль?');"><?= htmlspecialcharsbx(Loc::getMessage('OLEG4CY_REQUESTGUARD_DELETE')) ?></button>
+        <?php
+    }
+    $tabControl->End();
+    ?>
     </form>
     <?php
 } else {
-    $list = new CAdminList('tbl_oleg4cy_requestguard_profiles');
-    $list->AddHeaders([
-        ['id' => 'NAME', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_PROFILE_NAME'), 'default' => true],
-        ['id' => 'CATALOG_PREFIX', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_CATALOG_PREFIX'), 'default' => true],
-        ['id' => 'MODE', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_COMPLEXITY_MODE'), 'default' => true],
-        ['id' => 'MAX_PROPERTIES', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_MAX_PROPERTIES'), 'default' => true],
-        ['id' => 'MAX_VALUES', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_MAX_VALUES'), 'default' => true],
-    ]);
-    foreach ($profiles as $entry) {
-        $editUrl = $baseUrl . '&profile=' . urlencode($entry['id']);
-        $row = $list->AddRow($entry['id'], [
-            'NAME' => $entry['name'],
-            'CATALOG_PREFIX' => $entry['catalog_prefix'],
-            'MODE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MODE_' . strtoupper($entry['complexity_mode'])),
-            'MAX_PROPERTIES' => $entry['max_properties'],
-            'MAX_VALUES' => $entry['max_values'],
-        ]);
-        $row->AddActions([
-            ['ICON' => 'edit', 'TEXT' => Loc::getMessage('OLEG4CY_REQUESTGUARD_EDIT'), 'ACTION' => $list->ActionRedirect($editUrl)],
-            [
-                'ICON' => 'delete',
-                'TEXT' => Loc::getMessage('OLEG4CY_REQUESTGUARD_DELETE'),
-                'ACTION' => $list->ActionRedirect($editUrl),
-            ],
-        ]);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['requestguard_action'] ?? '') === 'save_storage') {
+        $_REQUEST['requestguard_main_tabs_active_tab'] = 'storage';
     }
-    $list->AddAdminContextMenu([
-        ['TEXT' => Loc::getMessage('OLEG4CY_REQUESTGUARD_CREATE'), 'LINK' => $baseUrl . '&edit=Y', 'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_CREATE'), 'ICON' => 'btn_new'],
+    $mainTabs = new CAdminTabControl('requestguard_main_tabs', [
+        [
+            'DIV' => 'profiles',
+            'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MAIN_PROFILES_TAB'),
+            'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MAIN_PROFILES_TAB'),
+        ],
+        [
+            'DIV' => 'storage',
+            'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MAIN_STORAGE_TAB'),
+            'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MAIN_STORAGE_TAB'),
+        ],
     ]);
-    $list->DisplayList();
+    $storageTabUrl = $baseUrl . '&requestguard_main_tabs_active_tab=storage';
+    $mainTabs->Begin();
+    $mainTabs->BeginNextTab();
+    require __DIR__ . '/layout/profile-list.php';
+    $mainTabs->BeginNextTab();
+    require __DIR__ . '/layout/storage-settings.php';
+    $mainTabs->End();
 }
-?>
-<style>
-    .adm-workarea button.adm-btn.requestguard-delete,
-    .adm-workarea button.adm-btn.requestguard-delete:hover,
-    .adm-workarea button.adm-btn.requestguard-delete:active,
-    .adm-workarea button.adm-btn.requestguard-delete:focus {
-        height: 29px;
-        padding: 1px 13px 3px;
-        background: #922b21 !important;
-        border-color: #922b21 !important;
-        color: #fff !important;
-        text-shadow: none;
-    }
-</style>

@@ -1,0 +1,36 @@
+.adm-workarea tr[data-storage-field][hidden] {
+    display: none !important;
+}
+
+#storage_driver_description {
+    margin-top: 8px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+}
+
+.adm-workarea button.adm-btn.requestguard-delete,
+.adm-workarea button.adm-btn.requestguard-delete:hover,
+.adm-workarea button.adm-btn.requestguard-delete:active,
+.adm-workarea button.adm-btn.requestguard-delete:focus {
+    height: 29px;
+    padding: 1px 13px 3px;
+    background: #922b21 !important;
+    border-color: #922b21 !important;
+    color: #fff !important;
+    text-shadow: none;
+}
+
+#bitrix_redis_config_autofill {
+    margin-top: 12px;
+    margin-bottom: 20px;
+}
+
+.requestguard-redis-config-warning {
+    margin-top: 8px;
+    color: #c0392b;
+}
+
+.adm-workarea #use_bitrix_redis_config:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
