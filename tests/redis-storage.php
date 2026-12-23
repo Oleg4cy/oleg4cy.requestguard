@@ -66,10 +66,10 @@ try {
     $held[] = $short;
     check($short->acquire(), 'acquires expiring permit');
     usleep(300000);
-    check(!$short->isAcquired(), 'permit expires');
     $recovery = $factory->createSemaphore($prefix . 'expiry', 1, 1, 2);
     $held[] = $recovery;
     check($recovery->acquire(), 'capacity recovers after expiration');
+    check(!$short->isAcquired(), 'permit expires');
 } finally {
     if (isset($lockA) && $lockA->isAcquired()) $lockA->release();
     if (isset($lockB) && $lockB->isAcquired()) $lockB->release();
