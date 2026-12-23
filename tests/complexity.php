@@ -52,12 +52,12 @@ check(
     'uses the first marker and preserves nonoverlapping delimiters'
 );
 
-check(Settings::validate([
+check(Settings::validateComplexity([
     'complexity_mode' => 'off', 'catalog_prefix' => '', 'filter_segment' => '',
     'apply_segment' => '', 'max_properties' => '', 'max_values' => '',
 ]) === null, 'accepts empty settings while off');
 check(
-    Settings::validate([
+    Settings::validateComplexity([
         'complexity_mode' => 'monitor', 'catalog_prefix' => '', 'filter_segment' => '',
         'apply_segment' => '', 'max_properties' => '', 'max_values' => '',
     ])
@@ -72,28 +72,37 @@ $settings = [
     'max_properties' => '02',
     'max_values' => '3',
 ];
-check(Settings::validate($settings) === null, 'accepts valid settings including leading zeroes');
+check(Settings::validateComplexity($settings) === null, 'accepts valid settings including leading zeroes');
 foreach (['0', '-1', '+1', '1e2', "1\n", (string) PHP_INT_MAX . '0'] as $invalidLimit) {
     check(
-        Settings::validate(['max_values' => $invalidLimit] + $settings)
+        Settings::validateComplexity(['max_values' => $invalidLimit] + $settings)
             === 'OLEG4CY_REQUESTGUARD_INVALID_MAX_VALUES',
         'rejects invalid or overflowing limits'
     );
 }
+foreach (['', [], 2] as $invalidTypeOrEmpty) {
+    check(
+        Settings::validateComplexity(['max_values' => $invalidTypeOrEmpty] + $settings) !== null,
+        'rejects missing or non-string complexity limits'
+    );
+}
 check(
-    Settings::validate(['filter_segment' => 'a/b'] + $settings) === 'OLEG4CY_REQUESTGUARD_INVALID_FILTER_SEGMENT',
+    Settings::validateComplexity(['max_values' => ''] + $settings) === 'OLEG4CY_REQUESTGUARD_REQUIRED_MAX_VALUES',
+    'requires complexity limits when enabled'
+);
+check(
+    Settings::validateComplexity(['filter_segment' => 'a/b'] + $settings) === 'OLEG4CY_REQUESTGUARD_INVALID_FILTER_SEGMENT',
     'rejects nested markers'
 );
 check(
-    Settings::validate(['catalog_prefix' => '//host/'] + $settings) === 'OLEG4CY_REQUESTGUARD_INVALID_CATALOG_PREFIX',
+    Settings::validateComplexity(['catalog_prefix' => '//host/'] + $settings) === 'OLEG4CY_REQUESTGUARD_INVALID_CATALOG_PREFIX',
     'rejects host URLs'
 );
 check(
-    Settings::validate(['complexity_mode' => 'unknown'] + $settings) === 'OLEG4CY_REQUESTGUARD_INVALID_MODE',
+    Settings::validateComplexity(['complexity_mode' => 'unknown'] + $settings) === 'OLEG4CY_REQUESTGUARD_INVALID_MODE',
     'rejects unknown modes'
 );
 
-check(Settings::parseLimit('02') === 2, 'converts a validated limit with leading zeroes');
 $profileDefaults = Settings::PROFILE_DEFAULTS;
 $legacyProfile = array_merge($profileDefaults, ['id' => 'legacy-id', 'name' => 'Legacy', 'complexity_mode' => 'monitor']);
 check(
@@ -111,6 +120,12 @@ $profile['concurrency_mode'] = 'enforce';
 $profile['concurrency_limit_per_client'] = '0';
 $profile['concurrency_limit_per_profile'] = '0';
 check(Settings::validateProfile($profile) === null, 'accepts independent limiter modes and zero limits');
+foreach (['0', '0002', '2'] as $validLimit) {
+    check(Settings::validateRate(array_merge($profile, ['rate_limit_per_client' => $validLimit, 'rate_limit_interval' => '5'])) === null, 'accepts zero and positive decimal rate limits');
+}
+foreach (['', '-1', '+1', '1e2', (string) PHP_INT_MAX . '0', [], 2] as $invalidLimit) {
+    check(Settings::validateRate(array_merge($profile, ['rate_limit_per_client' => $invalidLimit])) !== null, 'rejects invalid rate limit input');
+}
 foreach ([
     ['rate_limit_mode' => 'invalid'],
     ['concurrency_mode' => 'invalid'],

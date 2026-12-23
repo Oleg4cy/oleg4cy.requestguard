@@ -4,7 +4,7 @@ namespace Oleg4cy\RequestGuard;
 
 class Logger
 {
-    public static function write(array $profile, array $data): void
+    public static function write(array $profile, string $event, array $data = []): void
     {
         try {
             $directory = dirname(__DIR__) . '/logs';
@@ -21,6 +21,9 @@ class Logger
                 'time' => date('c'),
                 'profile_id' => $profile['id'] ?? '',
                 'profile_name' => $profile['name'] ?? '',
+                'event' => $event,
+                'ip' => $_SERVER['REMOTE_ADDR'] ?? '',
+                'uri' => $_SERVER['REQUEST_URI'] ?? '/',
             ], $data);
 
             if (isset($record['uri'])) {

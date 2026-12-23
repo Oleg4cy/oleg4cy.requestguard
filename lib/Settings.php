@@ -179,7 +179,7 @@ class Settings
         return null;
     }
 
-    public static function validate(array $options): ?string
+    public static function validateComplexity(array $options): ?string
     {
         $mode = $options['complexity_mode'] ?? null;
         if (!in_array($mode, self::MODES, true)) {
@@ -196,7 +196,7 @@ class Settings
             }
 
             if ($name === 'max_properties' || $name === 'max_values') {
-                if (self::parseLimit($value) === null) {
+                if (self::validateInteger($value, 1) === null) {
                     return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($name);
                 }
                 continue;
@@ -216,15 +216,26 @@ class Settings
         return null;
     }
 
-    public static function parseLimit(string $value): ?int
+    public static function validateRate(array $profile): ?string
     {
-        if ($value === '' || strspn($value, '0123456789') !== strlen($value)) {
-            return null;
-        }
+        return self::validateLimiter(
+            $profile,
+            'rate_limit_mode',
+            'rate_limit_per_client',
+            'rate_limit_per_profile',
+            'rate_limit_interval'
+        );
+    }
 
-        $number = filter_var(ltrim($value, '0'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-
-        return $number === false ? null : $number;
+    public static function validateConcurrency(array $profile): ?string
+    {
+        return self::validateLimiter(
+            $profile,
+            'concurrency_mode',
+            'concurrency_limit_per_client',
+            'concurrency_limit_per_profile',
+            'concurrency_ttl'
+        );
     }
 
     public static function validateProfile(array $profile): ?string
@@ -233,38 +244,21 @@ class Settings
             return 'OLEG4CY_REQUESTGUARD_REQUIRED_NAME';
         }
 
-        $error = self::validate($profile);
+        $error = self::validateComplexity($profile);
         if ($error !== null) {
             return $error;
         }
 
-        $activeLimiter = false;
-        foreach ([
-            ['rate_limit_mode', 'rate_limit_per_client', 'rate_limit_per_profile', 'rate_limit_interval'],
-            ['concurrency_mode', 'concurrency_limit_per_client', 'concurrency_limit_per_profile', 'concurrency_ttl'],
-        ] as [$modeField, $clientField, $profileField, $durationField]) {
-            $mode = $profile[$modeField] ?? null;
-            if (!in_array($mode, self::MODES, true)) {
-                return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($modeField);
-            }
-            if ($mode !== 'off') {
-                $activeLimiter = true;
-            }
-            foreach ([$clientField, $profileField] as $field) {
-                $value = $profile[$field] ?? null;
-                if (!is_string($value) || self::parseNonNegativeLimit($value) === null) {
-                    return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($field);
-                }
-            }
-            $hasLimit = self::parseNonNegativeLimit($profile[$clientField]) > 0
-                || self::parseNonNegativeLimit($profile[$profileField]) > 0;
-            $duration = $profile[$durationField] ?? null;
-            if (!is_string($duration) || ($mode !== 'off' && $hasLimit
-                ? self::parsePositiveInteger($duration) === null
-                : ($duration !== '' && self::parsePositiveInteger($duration) === null))) {
-                return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($durationField);
-            }
+        $error = self::validateRate($profile);
+        if ($error !== null) {
+            return $error;
         }
+        $error = self::validateConcurrency($profile);
+        if ($error !== null) {
+            return $error;
+        }
+        $activeLimiter = ($profile['rate_limit_mode'] ?? 'off') !== 'off'
+            || ($profile['concurrency_mode'] ?? 'off') !== 'off';
 
         if ($activeLimiter && (!is_string($profile['catalog_prefix'] ?? null)
             || $profile['catalog_prefix'] === '' || !self::validPath($profile['catalog_prefix']))) {
@@ -273,19 +267,62 @@ class Settings
         return null;
     }
 
-    private static function parseNonNegativeLimit(string $value): ?int
+    private static function validateLimiter(
+        array $profile,
+        string $modeField,
+        string $clientField,
+        string $profileField,
+        string $durationField
+    ): ?string {
+        $mode = $profile[$modeField] ?? null;
+        if (!in_array($mode, self::MODES, true)) {
+            return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($modeField);
+        }
+
+        $clientLimit = self::validateIntegerField($profile, $clientField, 0);
+        if ($clientLimit === null) {
+            return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($clientField);
+        }
+        $profileLimit = self::validateIntegerField($profile, $profileField, 0);
+        if ($profileLimit === null) {
+            return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($profileField);
+        }
+
+        $duration = $profile[$durationField] ?? null;
+        $hasLimit = $clientLimit > 0 || $profileLimit > 0;
+        if (!is_string($duration)) {
+            return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($durationField);
+        }
+        if ($mode !== 'off' && $hasLimit && self::validateInteger($duration, 1) === null) {
+            return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($durationField);
+        }
+        if (($mode === 'off' || !$hasLimit) && $duration !== '' && self::validateInteger($duration, 1) === null) {
+            return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($durationField);
+        }
+
+        return null;
+    }
+
+    private static function validateIntegerField(array $values, string $field, int $minimum): ?int
+    {
+        $value = $values[$field] ?? null;
+        if (!is_string($value)) {
+            return null;
+        }
+        return self::validateInteger($value, $minimum);
+    }
+
+    private static function validateInteger(string $value, int $minimum): ?int
     {
         if ($value === '' || strspn($value, '0123456789') !== strlen($value)) {
             return null;
         }
-        $number = filter_var(ltrim($value, '0') ?: '0', FILTER_VALIDATE_INT);
-        return $number === false || $number < 0 ? null : $number;
-    }
-
-    private static function parsePositiveInteger(string $value): ?int
-    {
-        $number = self::parseNonNegativeLimit($value);
-        return $number !== null && $number > 0 ? $number : null;
+        $normalized = ltrim($value, '0');
+        if ($normalized === '') {
+            $normalized = '0';
+        }
+        $number = filter_var($normalized, FILTER_VALIDATE_INT, ['options' => ['min_range' => $minimum]]);
+        return $number === false ? null : $number;
     }
 
     private static function validateSegment(string $value): bool
