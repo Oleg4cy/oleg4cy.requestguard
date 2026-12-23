@@ -18,7 +18,7 @@ class ProfileRepository
             }
             $profile = json_decode($value, true);
             if (is_array($profile) && isset($profile['id'])) {
-                $profiles[$profile['id']] = $profile;
+                $profiles[$profile['id']] = array_merge(Settings::PROFILE_DEFAULTS, $profile);
             }
         }
         return $profiles;
@@ -58,10 +58,8 @@ class ProfileRepository
 
     private static function save(array $profile): ?string
     {
-        if (!is_string($profile['name'] ?? null) || trim($profile['name']) === '') {
-            return 'OLEG4CY_REQUESTGUARD_REQUIRED_NAME';
-        }
-        $error = Settings::validate($profile);
+        $profile = array_merge(Settings::PROFILE_DEFAULTS, $profile);
+        $error = Settings::validateProfile($profile);
         if ($error !== null) {
             return $error;
         }

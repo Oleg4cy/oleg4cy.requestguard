@@ -94,6 +94,48 @@ check(
 );
 
 check(Settings::parseLimit('02') === 2, 'converts a validated limit with leading zeroes');
+$profileDefaults = Settings::PROFILE_DEFAULTS;
+$legacyProfile = array_merge($profileDefaults, ['id' => 'legacy-id', 'name' => 'Legacy', 'complexity_mode' => 'monitor']);
+check(
+    $legacyProfile['rate_limit_mode'] === 'off' && $legacyProfile['concurrency_mode'] === 'off'
+        && $legacyProfile['id'] === 'legacy-id' && $legacyProfile['complexity_mode'] === 'monitor',
+    'existing profiles receive disabled limiter defaults and preserve stored values'
+);
+$profileDefaults['name'] = 'Test';
+$profile = $profileDefaults;
+$profile['catalog_prefix'] = '/shop/';
+$profile['rate_limit_mode'] = 'monitor';
+$profile['rate_limit_per_client'] = '0';
+$profile['rate_limit_per_profile'] = '0';
+$profile['concurrency_mode'] = 'enforce';
+$profile['concurrency_limit_per_client'] = '0';
+$profile['concurrency_limit_per_profile'] = '0';
+check(Settings::validateProfile($profile) === null, 'accepts independent limiter modes and zero limits');
+foreach ([
+    ['rate_limit_mode' => 'invalid'],
+    ['concurrency_mode' => 'invalid'],
+    ['rate_limit_per_client' => '-1'],
+    ['concurrency_limit_per_profile' => (string) PHP_INT_MAX . '0'],
+] as $invalid) {
+    check(Settings::validateProfile(array_merge($profile, $invalid)) !== null, 'rejects invalid limiter settings');
+}
+$activeRate = array_merge($profile, ['catalog_prefix' => '/shop/', 'rate_limit_per_client' => '1']);
+check(Settings::validateProfile($activeRate) === 'OLEG4CY_REQUESTGUARD_INVALID_RATE_LIMIT_INTERVAL', 'requires rate interval for active limits');
+$activeRate['rate_limit_interval'] = '10';
+check(Settings::validateProfile($activeRate) === null, 'accepts valid rate interval');
+$activeConcurrency = array_merge($profile, ['catalog_prefix' => '/shop/', 'concurrency_limit_per_profile' => '1']);
+check(Settings::validateProfile($activeConcurrency) === 'OLEG4CY_REQUESTGUARD_INVALID_CONCURRENCY_TTL', 'requires permit lifetime for active limits');
+$activeConcurrency['concurrency_ttl'] = '30';
+check(Settings::validateProfile($activeConcurrency) === null, 'accepts valid permit lifetime');
+check(
+    Settings::validateProfile(array_merge($profile, ['catalog_prefix' => '', 'rate_limit_mode' => 'enforce'])) === 'OLEG4CY_REQUESTGUARD_REQUIRED_CATALOG_PREFIX',
+    'enabled rate limiter requires a section prefix even with complexity disabled'
+);
+check(
+    Settings::validateProfile(array_merge($profile, ['catalog_prefix' => '', 'concurrency_mode' => 'monitor'])) === 'OLEG4CY_REQUESTGUARD_REQUIRED_CATALOG_PREFIX',
+    'enabled concurrency limiter requires a section prefix even with complexity disabled'
+);
+check(Settings::validateProfile(array_merge($profile, $settings)) === null, 'profile validation preserves existing complexity rules');
 check(
     ProfileMatcher::select([
         ['name' => 'base', 'catalog_prefix' => '/shop/', 'complexity_mode' => 'monitor'],

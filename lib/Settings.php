@@ -11,6 +11,23 @@ class Settings
 {
     public const MODULE_ID = 'oleg4cy.requestguard';
     public const MODES = ['off', 'monitor', 'enforce'];
+    public const PROFILE_DEFAULTS = [
+        'name' => '',
+        'catalog_prefix' => '',
+        'complexity_mode' => 'off',
+        'filter_segment' => '',
+        'apply_segment' => '',
+        'max_properties' => '',
+        'max_values' => '',
+        'rate_limit_mode' => 'off',
+        'rate_limit_per_client' => '0',
+        'rate_limit_per_profile' => '0',
+        'rate_limit_interval' => '',
+        'concurrency_mode' => 'off',
+        'concurrency_limit_per_client' => '0',
+        'concurrency_limit_per_profile' => '0',
+        'concurrency_ttl' => '',
+    ];
     public const STORAGE_DEFAULTS = [
         'storage_driver' => 'auto',
         'storage_directory' => '',
@@ -208,6 +225,67 @@ class Settings
         $number = filter_var(ltrim($value, '0'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
         return $number === false ? null : $number;
+    }
+
+    public static function validateProfile(array $profile): ?string
+    {
+        if (!is_string($profile['name'] ?? null) || trim($profile['name']) === '') {
+            return 'OLEG4CY_REQUESTGUARD_REQUIRED_NAME';
+        }
+
+        $error = self::validate($profile);
+        if ($error !== null) {
+            return $error;
+        }
+
+        $activeLimiter = false;
+        foreach ([
+            ['rate_limit_mode', 'rate_limit_per_client', 'rate_limit_per_profile', 'rate_limit_interval'],
+            ['concurrency_mode', 'concurrency_limit_per_client', 'concurrency_limit_per_profile', 'concurrency_ttl'],
+        ] as [$modeField, $clientField, $profileField, $durationField]) {
+            $mode = $profile[$modeField] ?? null;
+            if (!in_array($mode, self::MODES, true)) {
+                return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($modeField);
+            }
+            if ($mode !== 'off') {
+                $activeLimiter = true;
+            }
+            foreach ([$clientField, $profileField] as $field) {
+                $value = $profile[$field] ?? null;
+                if (!is_string($value) || self::parseNonNegativeLimit($value) === null) {
+                    return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($field);
+                }
+            }
+            $hasLimit = self::parseNonNegativeLimit($profile[$clientField]) > 0
+                || self::parseNonNegativeLimit($profile[$profileField]) > 0;
+            $duration = $profile[$durationField] ?? null;
+            if (!is_string($duration) || ($mode !== 'off' && $hasLimit
+                ? self::parsePositiveInteger($duration) === null
+                : ($duration !== '' && self::parsePositiveInteger($duration) === null))) {
+                return 'OLEG4CY_REQUESTGUARD_INVALID_' . strtoupper($durationField);
+            }
+        }
+
+        if ($activeLimiter && (!is_string($profile['catalog_prefix'] ?? null)
+            || $profile['catalog_prefix'] === '' || !self::validPath($profile['catalog_prefix']))) {
+            return 'OLEG4CY_REQUESTGUARD_REQUIRED_CATALOG_PREFIX';
+        }
+        return null;
+    }
+
+    private static function parseNonNegativeLimit(string $value): ?int
+    {
+        if ($value === '' || strspn($value, '0123456789') !== strlen($value)) {
+            return null;
+        }
+        $number = filter_var(ltrim($value, '0') ?: '0', FILTER_VALIDATE_INT);
+        return $number === false || $number < 0 ? null : $number;
+    }
+
+    private static function parsePositiveInteger(string $value): ?int
+    {
+        $number = self::parseNonNegativeLimit($value);
+        return $number !== null && $number > 0 ? $number : null;
     }
 
     private static function validateSegment(string $value): bool

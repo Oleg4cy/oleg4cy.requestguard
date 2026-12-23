@@ -12,21 +12,12 @@ if (!isset($USER) || !$USER->IsAdmin() || !Loader::includeModule(Settings::MODUL
 
 Loc::loadMessages(__FILE__);
 
-$fields = ['complexity_mode', 'catalog_prefix', 'filter_segment', 'apply_segment', 'max_properties', 'max_values'];
 $profiles = ProfileRepository::list();
 $storage = Settings::getStorage();
 $bitrixRedisConfig = Settings::getBitrixRedisConfig();
 $id = is_string($_GET['profile'] ?? null) ? $_GET['profile'] : '';
 $isEditor = isset($_GET['edit']) || $id !== '';
-$profile = $profiles[$id] ?? [
-    'name' => '',
-    'complexity_mode' => 'off',
-    'catalog_prefix' => '',
-    'filter_segment' => '',
-    'apply_segment' => '',
-    'max_properties' => '',
-    'max_values' => '',
-];
+$profile = array_merge(Settings::PROFILE_DEFAULTS, $profiles[$id] ?? []);
 $message = '';
 $baseUrl = $APPLICATION->GetCurPage() . '?mid=' . urlencode(Settings::MODULE_ID) . '&lang=' . urlencode(LANGUAGE_ID);
 
@@ -68,8 +59,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             ProfileRepository::delete($postedId);
             LocalRedirect($baseUrl);
         } elseif ($action === 'save') {
-            $profile['name'] = $_POST['name'] ?? null;
-            foreach ($fields as $field) {
+            foreach (Settings::PROFILE_DEFAULTS as $field => $_) {
                 $profile[$field] = $_POST[$field] ?? null;
             }
             if ($postedId === '') {
@@ -105,7 +95,10 @@ Asset::getInstance()->addJs(str_replace(rtrim($_SERVER['DOCUMENT_ROOT'], '/'), '
 
 if ($isEditor) {
     $tabControl = new CAdminTabControl('requestguard_profile_tabs', [
-        ['DIV' => 'profile', 'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_PROFILE_TAB'), 'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_PROFILE_TAB')],
+        ['DIV' => 'general', 'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_TAB_GENERAL'), 'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_TAB_GENERAL')],
+        ['DIV' => 'complexity', 'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_TAB_COMPLEXITY'), 'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_TAB_COMPLEXITY')],
+        ['DIV' => 'rate', 'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_TAB_RATE'), 'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_TAB_RATE')],
+        ['DIV' => 'concurrency', 'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_TAB_CONCURRENCY'), 'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_TAB_CONCURRENCY')],
     ]);
     $formUrl = $baseUrl . ($id !== '' ? '&profile=' . urlencode($id) : '&edit=Y');
     if ($id !== '') {
@@ -124,7 +117,13 @@ if ($isEditor) {
     <?php
     $tabControl->Begin();
     $tabControl->BeginNextTab();
-    require __DIR__ . '/layout/profile-editor.php';
+    require __DIR__ . '/layout/profile/general.php';
+    $tabControl->BeginNextTab();
+    require __DIR__ . '/layout/profile/complexity.php';
+    $tabControl->BeginNextTab();
+    require __DIR__ . '/layout/profile/rate.php';
+    $tabControl->BeginNextTab();
+    require __DIR__ . '/layout/profile/concurrency.php';
     $tabControl->Buttons(['back_url' => $baseUrl]);
     if ($id !== '') {
         ?>

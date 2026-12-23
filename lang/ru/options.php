@@ -1,9 +1,9 @@
 <?php
 
 $MESS['OLEG4CY_REQUESTGUARD_FIELD_COMPLEXITY_MODE'] = 'Режим работы';
-$MESS['OLEG4CY_REQUESTGUARD_FIELD_CATALOG_PREFIX'] = 'Префикс пути каталога';
-$MESS['OLEG4CY_REQUESTGUARD_FIELD_FILTER_SEGMENT'] = 'Сегмент начала фильтра';
-$MESS['OLEG4CY_REQUESTGUARD_FIELD_APPLY_SEGMENT'] = 'Завершающий сегмент фильтра';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_CATALOG_PREFIX'] = 'Префикс раздела сайта';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_FILTER_SEGMENT'] = 'Сегмент начала фильтра в URL';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_APPLY_SEGMENT'] = 'Завершающий сегмент фильтра в URL';
 $MESS['OLEG4CY_REQUESTGUARD_FIELD_MAX_PROPERTIES'] = 'Максимальное число свойств';
 $MESS['OLEG4CY_REQUESTGUARD_FIELD_MAX_VALUES'] = 'Максимальное число значений';
 $MESS['OLEG4CY_REQUESTGUARD_SESSION_EXPIRED'] = 'Срок действия сессии истёк. Обновите страницу и попробуйте снова.';
@@ -17,24 +17,64 @@ $MESS['OLEG4CY_REQUESTGUARD_MODE_OFF'] = 'Выключено';
 $MESS['OLEG4CY_REQUESTGUARD_MODE_MONITOR'] = 'Мониторинг';
 $MESS['OLEG4CY_REQUESTGUARD_MODE_ENFORCE'] = 'Блокировка';
 $MESS['OLEG4CY_REQUESTGUARD_SAVE'] = 'Сохранить';
-$MESS['OLEG4CY_REQUESTGUARD_REQUIRED_CATALOG_PREFIX'] = 'Укажите допустимое значение поля «Префикс пути каталога».';
-$MESS['OLEG4CY_REQUESTGUARD_REQUIRED_FILTER_SEGMENT'] = 'Укажите допустимое значение поля «Сегмент начала фильтра».';
+$MESS['OLEG4CY_REQUESTGUARD_REQUIRED_CATALOG_PREFIX'] = 'Укажите допустимое значение поля «Префикс раздела сайта».';
+$MESS['OLEG4CY_REQUESTGUARD_REQUIRED_FILTER_SEGMENT'] = 'Укажите допустимое значение поля «Сегмент начала фильтра в URL».';
 $MESS['OLEG4CY_REQUESTGUARD_REQUIRED_APPLY_SEGMENT'] =
-    'Укажите допустимое значение поля «Завершающий сегмент фильтра».';
+    'Укажите допустимое значение поля «Завершающий сегмент фильтра в URL».';
 $MESS['OLEG4CY_REQUESTGUARD_REQUIRED_MAX_PROPERTIES'] =
     'Укажите допустимое значение поля «Максимальное число свойств».';
 $MESS['OLEG4CY_REQUESTGUARD_REQUIRED_MAX_VALUES'] = 'Укажите допустимое значение поля «Максимальное число значений».';
-$MESS['OLEG4CY_REQUESTGUARD_INVALID_CATALOG_PREFIX'] = 'Префикс пути каталога должен быть абсолютным путём URL.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_CATALOG_PREFIX'] = 'Префикс раздела сайта должен быть абсолютным путём URL.';
 $MESS['OLEG4CY_REQUESTGUARD_INVALID_FILTER_SEGMENT'] =
-    'Сегмент начала фильтра должен состоять из одного сегмента пути URL.';
+    'Сегмент начала фильтра в URL должен состоять из одного сегмента пути.';
 $MESS['OLEG4CY_REQUESTGUARD_INVALID_APPLY_SEGMENT'] =
-    'Завершающий сегмент фильтра должен состоять из одного сегмента пути URL.';
+    'Завершающий сегмент фильтра в URL должен состоять из одного сегмента пути.';
 $MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_PROPERTIES'] =
     'Максимальное число свойств должно быть положительным целым числом в диапазоне целых чисел PHP.';
 $MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_VALUES'] =
     'Максимальное число значений должно быть положительным целым числом в диапазоне целых чисел PHP.';
 $MESS['OLEG4CY_REQUESTGUARD_PROFILE_NAME'] = 'Название профиля';
 $MESS['OLEG4CY_REQUESTGUARD_PROFILE_TAB'] = 'Параметры профиля';
+$MESS['OLEG4CY_REQUESTGUARD_TAB_GENERAL'] = 'Основные';
+$MESS['OLEG4CY_REQUESTGUARD_TAB_COMPLEXITY'] = 'Сложность';
+$MESS['OLEG4CY_REQUESTGUARD_TAB_RATE'] = 'Частота запросов';
+$MESS['OLEG4CY_REQUESTGUARD_TAB_CONCURRENCY'] = 'Параллельность запросов';
+$MESS['OLEG4CY_REQUESTGUARD_COMPLEXITY_MODE_COLUMN'] = 'Режим сложности';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_RATE_LIMIT_MODE'] = 'Режим ограничения частоты';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_RATE_LIMIT_PER_CLIENT'] = 'Лимит на клиента';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_RATE_LIMIT_PER_PROFILE'] = 'Лимит на профиль';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_RATE_LIMIT_INTERVAL'] = 'Интервал, секунд';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_CONCURRENCY_MODE'] = 'Режим ограничения параллельности';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_CONCURRENCY_LIMIT_PER_CLIENT'] = 'Лимит на клиента';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_CONCURRENCY_LIMIT_PER_PROFILE'] = 'Лимит на профиль';
+$MESS['OLEG4CY_REQUESTGUARD_FIELD_CONCURRENCY_TTL'] = 'Срок жизни разрешения, секунд';
+$MESS['OLEG4CY_REQUESTGUARD_RATE_DESCRIPTION'] = 'Ограничение частоты задаёт число запросов за интервал: отдельно для клиента и суммарно для профиля. Нулевой лимит отключает соответствующее ограничение.';
+$MESS['OLEG4CY_REQUESTGUARD_CONCURRENCY_DESCRIPTION'] = 'Ограничение параллельности задаёт число одновременно учитываемых запросов: отдельно для клиента и суммарно для профиля. Нулевой лимит отключает соответствующее ограничение.';
+$MESS['OLEG4CY_REQUESTGUARD_CONCURRENCY_TTL_DESCRIPTION'] = 'Срок жизни разрешения семафора в секундах; после истечения срока разрешение освобождается.';
+$MESS['OLEG4CY_REQUESTGUARD_COMPLEXITY_DESCRIPTION'] = 'Ограничение сложности защищает сайт от чрезмерно сложных запросов умного фильтра, ограничивая количество используемых свойств и выбранных значений.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_NAME'] = 'Произвольное название для идентификации профиля в настройках модуля.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_CATALOG_PREFIX'] = 'Начальная часть пути URL, на которую распространяется защита. Например, /catalog/.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_MODE'] = 'Выключено — проверка не выполняется. Мониторинг — нарушения регистрируются без блокировки. Блокировка — запросы, нарушающие ограничения, отклоняются.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_FILTER_SEGMENT'] = 'Сегмент пути URL, обозначающий начало параметров умного фильтра. Например, filter в URL /catalog/filter/color-is-red/apply/.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_APPLY_SEGMENT'] = 'Сегмент пути URL, обозначающий окончание параметров умного фильтра. Например, apply в URL /catalog/filter/color-is-red/apply/.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_MAX_PROPERTIES'] = 'Максимальное количество различных свойств, одновременно используемых в фильтре.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_MAX_VALUES'] = 'Максимальное общее количество выбранных значений всех свойств фильтра.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_RATE_LIMIT_PER_CLIENT'] = 'Максимальное количество запросов от одного клиента за установленный интервал. Например, при лимите 60 и интервале 60 секунд один клиент может выполнить не более 60 запросов за этот интервал. Ноль отключает ограничение.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_RATE_LIMIT_PER_PROFILE'] = 'Максимальное суммарное количество запросов от всех клиентов в рамках данного профиля за установленный интервал. Например, при лимите 1000 и интервале 60 секунд все клиенты вместе могут выполнить не более 1000 запросов за этот интервал. Ноль отключает ограничение.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_RATE_LIMIT_INTERVAL'] = 'Продолжительность интервала учёта количества запросов в секундах.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_CONCURRENCY_LIMIT_PER_CLIENT'] = 'Максимальное количество одновременно выполняемых запросов одного клиента. Например, при лимите 3 один клиент может одновременно выполнять не более трёх запросов. Ноль отключает ограничение.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_CONCURRENCY_LIMIT_PER_PROFILE'] = 'Максимальное суммарное количество одновременно выполняемых запросов всех клиентов в рамках данного профиля. Например, при лимите 20 все клиенты вместе могут одновременно выполнять не более 20 запросов. Ноль отключает ограничение.';
+$MESS['OLEG4CY_REQUESTGUARD_HINT_CONCURRENCY_TTL'] = 'Срок жизни разрешения на выполнение запроса в секундах. Позволяет освободить разрешение при аварийном завершении PHP-процесса. Значение должно учитывать максимальную ожидаемую продолжительность запроса. Истечение срока разрешения не прерывает выполнение самого запроса.';
+$MESS['OLEG4CY_REQUESTGUARD_RATE_DESCRIPTION'] = 'Ограничение частоты контролирует количество запросов за заданный интервал времени. Ограничения на клиента и на весь профиль действуют одновременно. Нулевой лимит отключает соответствующее ограничение.';
+$MESS['OLEG4CY_REQUESTGUARD_CONCURRENCY_DESCRIPTION'] = 'Ограничение параллельности контролирует количество одновременно выполняемых запросов. Ограничения на клиента и на весь профиль действуют одновременно. Нулевой лимит отключает соответствующее ограничение.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_RATE_LIMIT_MODE'] = 'Выберите допустимый режим ограничения частоты.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_CONCURRENCY_MODE'] = 'Выберите допустимый режим ограничения параллельности.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_RATE_LIMIT_PER_CLIENT'] = 'Лимит на клиента должен быть неотрицательным целым числом в диапазоне целых чисел PHP.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_RATE_LIMIT_PER_PROFILE'] = 'Лимит на профиль должен быть неотрицательным целым числом в диапазоне целых чисел PHP.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_CONCURRENCY_LIMIT_PER_CLIENT'] = 'Лимит на клиента должен быть неотрицательным целым числом в диапазоне целых чисел PHP.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_CONCURRENCY_LIMIT_PER_PROFILE'] = 'Лимит на профиль должен быть неотрицательным целым числом в диапазоне целых чисел PHP.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_RATE_LIMIT_INTERVAL'] = 'Интервал должен быть положительным целым числом в секундах для активного ограничения.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_CONCURRENCY_TTL'] = 'Срок жизни разрешения должен быть положительным целым числом в секундах для активного ограничения.';
 $MESS['OLEG4CY_REQUESTGUARD_CREATE'] = 'Создать профиль';
 $MESS['OLEG4CY_REQUESTGUARD_EDIT'] = 'Изменить';
 $MESS['OLEG4CY_REQUESTGUARD_DELETE'] = 'Удалить';

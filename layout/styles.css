@@ -2,6 +2,15 @@
     display: none !important;
 }
 
+.requestguard-profile-description {
+    margin-bottom: 16px;
+}
+
+.requestguard-field-hint {
+    margin-left: 4px;
+    vertical-align: middle;
+}
+
 #storage_driver_description {
     margin-top: 8px;
     margin-bottom: 16px;
@@ -28,6 +37,10 @@
 .requestguard-redis-config-warning {
     margin-top: 8px;
     color: #c0392b;
+}
+
+.adm-workarea #use_bitrix_redis_config {
+		padding: 1px 13px 3px;
 }
 
 .adm-workarea #use_bitrix_redis_config:disabled {

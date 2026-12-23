@@ -6,7 +6,9 @@ $list = new CAdminList('tbl_oleg4cy_requestguard_profiles');
 $list->AddHeaders([
     ['id' => 'NAME', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_PROFILE_NAME'), 'default' => true],
     ['id' => 'CATALOG_PREFIX', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_CATALOG_PREFIX'), 'default' => true],
-    ['id' => 'MODE', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_COMPLEXITY_MODE'), 'default' => true],
+    ['id' => 'MODE', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_COMPLEXITY_MODE_COLUMN'), 'default' => true],
+    ['id' => 'RATE_MODE', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_RATE_LIMIT_MODE'), 'default' => true],
+    ['id' => 'CONCURRENCY_MODE', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_CONCURRENCY_MODE'), 'default' => true],
     ['id' => 'MAX_PROPERTIES', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_MAX_PROPERTIES'), 'default' => true],
     ['id' => 'MAX_VALUES', 'content' => Loc::getMessage('OLEG4CY_REQUESTGUARD_FIELD_MAX_VALUES'), 'default' => true],
 ]);
@@ -16,6 +18,8 @@ foreach ($profiles as $entry) {
         'NAME' => $entry['name'],
         'CATALOG_PREFIX' => $entry['catalog_prefix'],
         'MODE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MODE_' . strtoupper($entry['complexity_mode'])),
+        'RATE_MODE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MODE_' . strtoupper($entry['rate_limit_mode'])),
+        'CONCURRENCY_MODE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MODE_' . strtoupper($entry['concurrency_mode'])),
         'MAX_PROPERTIES' => $entry['max_properties'],
         'MAX_VALUES' => $entry['max_values'],
     ]);
