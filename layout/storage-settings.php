@@ -2,11 +2,25 @@
 
 use Bitrix\Main\Localization\Loc;
 use Oleg4cy\RequestGuard\Settings;
+use Oleg4cy\RequestGuard\Storage\StorageFactory;
 
+$resolvedStorage = Settings::getResolvedStorage();
 ?>
 <tr>
     <td colspan="2">
         <?php CAdminMessage::ShowMessage(['MESSAGE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_STORAGE_GENERAL_DESCRIPTION'), 'TYPE' => 'OK']); ?>
+        <?php if ($storage['storage_driver'] === 'auto') : ?>
+            <?php if ($resolvedStorage === []) : ?>
+                <div><?= htmlspecialcharsbx(Loc::getMessage('OLEG4CY_REQUESTGUARD_STORAGE_UNINITIALIZED')) ?></div>
+            <?php else : ?>
+                <div><?= htmlspecialcharsbx(sprintf(
+                    Loc::getMessage('OLEG4CY_REQUESTGUARD_STORAGE_RESOLVED_DRIVER'),
+                    Loc::getMessage($resolvedStorage['storage_resolved_driver'] === 'redis'
+                        ? 'OLEG4CY_REQUESTGUARD_STORAGE_DRIVER_REDIS'
+                        : 'OLEG4CY_REQUESTGUARD_STORAGE_DRIVER_FILESYSTEM')
+                )) ?></div>
+            <?php endif; ?>
+        <?php endif; ?>
         <form method="post" action="<?= htmlspecialcharsbx($storageTabUrl) ?>">
             <?= bitrix_sessid_post() ?>
             <input type="hidden" name="requestguard_action" value="save_storage">
@@ -33,7 +47,12 @@ use Oleg4cy\RequestGuard\Settings;
                                 <input type="text" id="<?= htmlspecialcharsbx($field) ?>" name="<?= htmlspecialcharsbx($field) ?>" value="<?= htmlspecialcharsbx((string) $storage[$field]) ?>" class="adm-input">
                             <?php endif; ?>
                             <?php if ($field === 'storage_directory') : ?>
-                                <div class="adm-input-help"><?= htmlspecialcharsbx(Loc::getMessage('OLEG4CY_REQUESTGUARD_STORAGE_DIRECTORY_HINT')) ?></div>
+                                <div class="adm-input-help">
+                                    <?= htmlspecialcharsbx(Loc::getMessage(
+                                        'OLEG4CY_REQUESTGUARD_STORAGE_DIRECTORY_HINT',
+                                        ['#DIRECTORY#' => StorageFactory::getDefaultDirectory()]
+                                    )) ?>
+                                </div>
                             <?php endif; ?>
                         </td>
                     </tr>

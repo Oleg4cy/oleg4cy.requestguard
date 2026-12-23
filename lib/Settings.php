@@ -4,6 +4,8 @@ namespace Oleg4cy\RequestGuard;
 
 use Bitrix\Main\Config\Configuration;
 use Bitrix\Main\Config\Option;
+use Oleg4cy\RequestGuard\Storage\StorageFactory;
+use Throwable;
 
 class Settings
 {
@@ -31,10 +33,35 @@ class Settings
         return $values;
     }
 
+    public static function getResolvedStorage(): array
+    {
+        $driver = Option::get(self::MODULE_ID, 'storage_resolved_driver', '');
+        if ($driver === 'filesystem') {
+            return [
+                'storage_resolved_driver' => $driver,
+                'storage_directory' => Option::get(self::MODULE_ID, 'storage_resolved_directory', ''),
+            ];
+        }
+        if ($driver === 'redis') {
+            return [
+                'storage_resolved_driver' => $driver,
+                'redis_host' => Option::get(self::MODULE_ID, 'storage_resolved_redis_host', ''),
+                'redis_port' => Option::get(self::MODULE_ID, 'storage_resolved_redis_port', '6379'),
+                'redis_password' => Option::get(self::MODULE_ID, 'storage_resolved_redis_password', ''),
+                'redis_database' => Option::get(self::MODULE_ID, 'storage_resolved_redis_database', '0'),
+            ];
+        }
+        return [];
+    }
+
     public static function getBitrixRedisConfig(): ?array
     {
         $config = Configuration::getValue('cache');
-        if (!is_array($config) || ($config['type'] ?? null) !== 'redis') {
+        if (!is_array($config)) {
+            return null;
+        }
+        $type = is_array($config['type'] ?? null) ? ($config['type']['extension'] ?? null) : ($config['type'] ?? null);
+        if ($type !== 'redis') {
             return null;
         }
 
@@ -104,8 +131,32 @@ class Settings
             return $error;
         }
 
+        try {
+            $resolved = StorageFactory::resolve($values);
+        } catch (Throwable $exception) {
+            if ($exception->getCode() === StorageFactory::REDIS_INITIALIZATION_FAILURE) {
+                return 'OLEG4CY_REQUESTGUARD_STORAGE_REDIS_FAILURE';
+            }
+            if ($exception->getCode() === StorageFactory::FILESYSTEM_INITIALIZATION_FAILURE) {
+                return 'OLEG4CY_REQUESTGUARD_STORAGE_FILESYSTEM_FAILURE';
+            }
+            return 'OLEG4CY_REQUESTGUARD_STORAGE_RESOLUTION_FAILURE';
+        }
+
         foreach (self::STORAGE_DEFAULTS as $name => $_) {
             Option::set(self::MODULE_ID, $name, (string) $values[$name]);
+        }
+        Option::set(self::MODULE_ID, 'storage_resolved_driver', $resolved['storage_resolved_driver']);
+        if ($resolved['storage_resolved_driver'] === 'filesystem') {
+            Option::set(self::MODULE_ID, 'storage_resolved_directory', $resolved['storage_directory']);
+            foreach (['redis_host', 'redis_port', 'redis_password', 'redis_database'] as $name) {
+                Option::delete(self::MODULE_ID, ['name' => 'storage_resolved_' . $name]);
+            }
+        } else {
+            foreach (['redis_host', 'redis_port', 'redis_password', 'redis_database'] as $name) {
+                Option::set(self::MODULE_ID, 'storage_resolved_' . $name, (string) $resolved[$name]);
+            }
+            Option::delete(self::MODULE_ID, ['name' => 'storage_resolved_directory']);
         }
 
         return null;
