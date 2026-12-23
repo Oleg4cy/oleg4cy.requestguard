@@ -2,12 +2,78 @@
 
 namespace Oleg4cy\RequestGuard;
 
+use Bitrix\Main\Config\Option;
+
 class Settings
 {
     public const MODULE_ID = 'oleg4cy.requestguard';
     public const MODES = ['off', 'monitor', 'enforce'];
+    public const STORAGE_DEFAULTS = [
+        'storage_driver' => 'auto',
+        'storage_directory' => '',
+        'redis_host' => '',
+        'redis_port' => '6379',
+        'redis_password' => '',
+        'redis_database' => '0',
+    ];
+    public const STORAGE_DRIVERS = ['auto', 'filesystem', 'redis'];
 
     private const FIELDS = ['catalog_prefix', 'filter_segment', 'apply_segment', 'max_properties', 'max_values'];
+
+    public static function getStorage(): array
+    {
+        $values = [];
+        foreach (self::STORAGE_DEFAULTS as $name => $default) {
+            $values[$name] = Option::get(self::MODULE_ID, $name, $default);
+        }
+
+        return $values;
+    }
+
+    public static function validateStorage(array $values): ?string
+    {
+        if (!in_array($values['storage_driver'] ?? null, self::STORAGE_DRIVERS, true)) {
+            return 'OLEG4CY_REQUESTGUARD_STORAGE_INVALID_DRIVER';
+        }
+
+        if (
+            !is_string($values['storage_directory'] ?? null)
+            || !is_string($values['redis_host'] ?? null)
+            || !is_string($values['redis_password'] ?? null)
+        ) {
+            return 'OLEG4CY_REQUESTGUARD_STORAGE_INVALID_VALUE';
+        }
+
+        $port = filter_var($values['redis_port'] ?? null, FILTER_VALIDATE_INT);
+        if ($port === false || $port < 1 || $port > 65535) {
+            return 'OLEG4CY_REQUESTGUARD_STORAGE_INVALID_PORT';
+        }
+
+        $database = filter_var($values['redis_database'] ?? null, FILTER_VALIDATE_INT);
+        if ($database === false || $database < 0) {
+            return 'OLEG4CY_REQUESTGUARD_STORAGE_INVALID_DATABASE';
+        }
+
+        if ($values['storage_driver'] === 'redis' && trim($values['redis_host']) === '') {
+            return 'OLEG4CY_REQUESTGUARD_STORAGE_REQUIRED_HOST';
+        }
+
+        return null;
+    }
+
+    public static function saveStorage(array $values): ?string
+    {
+        $error = self::validateStorage($values);
+        if ($error !== null) {
+            return $error;
+        }
+
+        foreach (self::STORAGE_DEFAULTS as $name => $_) {
+            Option::set(self::MODULE_ID, $name, (string) $values[$name]);
+        }
+
+        return null;
+    }
 
     public static function validate(array $options): ?string
     {
