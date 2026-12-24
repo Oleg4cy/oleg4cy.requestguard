@@ -84,23 +84,29 @@ function setGuardConcurrencyProfile(array $overrides = []): void
     GuardConcurrencyTestOption::$values['profile_' . $profile['id']] = json_encode($profile);
 }
 
-function guardConcurrencyEvents(): array
+function guardConcurrencyEvents(string $directory): array
 {
-    $file = dirname(__DIR__) . '/logs/GuardConcurrencyTest-' . date('Y-m-d') . '.log';
+    $file = $directory . '/requestguard-GuardConcurrencyTest-' . date('Y-m-d') . '.log';
     return is_file($file) ? array_map(static fn ($line) => json_decode($line, true), file($file, FILE_IGNORE_NEW_LINES)) : [];
 }
 
 $storageDirectory = sys_get_temp_dir() . '/requestguard-guard-concurrency-' . bin2hex(random_bytes(8));
-$testLog = dirname(__DIR__) . '/logs/GuardConcurrencyTest-' . date('Y-m-d') . '.log';
-if (is_file($testLog)) {
-    unlink($testLog);
+$documentRoot = getenv('REQUESTGUARD_TEST_DOCUMENT_ROOT')
+    ?: sys_get_temp_dir() . '/requestguard-public-' . bin2hex(random_bytes(6));
+putenv('REQUESTGUARD_TEST_DOCUMENT_ROOT=' . $documentRoot);
+$_SERVER['DOCUMENT_ROOT'] = $documentRoot;
+if (!is_dir($documentRoot)) {
+    mkdir($documentRoot, 0700, true);
 }
-$_SERVER['DOCUMENT_ROOT'] = sys_get_temp_dir() . '/requestguard-public-' . bin2hex(random_bytes(6));
+$loggingDirectory = $documentRoot . '/logs';
 $_SERVER['REQUEST_URI'] = '/guard-concurrency/item';
 $_SERVER['REMOTE_ADDR'] = '192.0.2.20';
 GuardConcurrencyTestOption::$values = [
     'storage_resolved_driver' => 'filesystem',
     'storage_resolved_directory' => $storageDirectory,
+    'logging_enabled' => 'Y',
+    'logging_directory' => '/logs',
+    'logging_retention_days' => '7',
 ];
 
 if (($argv[1] ?? '') === 'hold-child') {
@@ -146,7 +152,7 @@ try {
     fclose($pipes[0]);
     guardConcurrencyCheck(trim(fgets($pipes[1])) === 'acquired', 'holder acquired permit');
     Guard::onPageStart();
-    $events = guardConcurrencyEvents();
+    $events = guardConcurrencyEvents($loggingDirectory);
     guardConcurrencyCheck(count(array_filter($events, static fn ($event) => ($event['event'] ?? '') === 'concurrency_limit_exceeded' && ($event['profile_id'] ?? '') === 'retained')) > 0, 'permit remains held after holder Guard check returns');
     $childOut = stream_get_contents($pipes[1]);
     fclose($pipes[1]);
@@ -179,7 +185,7 @@ try {
     fclose($pipes[0]);
     fgets($pipes[1]);
     Guard::onPageStart();
-    $events = guardConcurrencyEvents();
+    $events = guardConcurrencyEvents($loggingDirectory);
     guardConcurrencyCheck(count(array_filter($events, static fn ($event) => ($event['event'] ?? '') === 'concurrency_limit_exceeded' && ($event['profile_id'] ?? '') === 'monitor')) === 1, 'monitor mode logs violations and continues');
     stream_get_contents($pipes[1]);
     fclose($pipes[1]);
@@ -188,7 +194,7 @@ try {
 
     setGuardConcurrencyProfile(['id' => 'invalid', 'concurrency_limit_per_client' => '-1', 'concurrency_ttl' => 'bad']);
     Guard::onPageStart();
-    $events = guardConcurrencyEvents();
+    $events = guardConcurrencyEvents($loggingDirectory);
     guardConcurrencyCheck(count(array_filter($events, static fn ($event) => ($event['event'] ?? '') === 'configuration_error' && ($event['limiter'] ?? '') === 'concurrency')) > 0, 'invalid settings log safely');
 
     $unavailable = proc_open([PHP_BINARY, __FILE__, 'unavailable-child'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
@@ -197,7 +203,7 @@ try {
     fclose($pipes[1]);
     fclose($pipes[2]);
     proc_close($unavailable);
-    $events = guardConcurrencyEvents();
+    $events = guardConcurrencyEvents($loggingDirectory);
     guardConcurrencyCheck($continued === 'continued' && count(array_filter($events, static fn ($event) => ($event['event'] ?? '') === 'storage_error' && ($event['limiter'] ?? '') === 'concurrency')) > 0, 'storage failure is fail open');
 
     // The CLI SAPI exposes response text and exit behavior; it does not provide an HTTP exchange to inspect.
@@ -218,7 +224,15 @@ try {
         }
         rmdir($storageDirectory);
     }
-    if (is_file($testLog)) {
-        unlink($testLog);
+    if (is_dir($loggingDirectory)) {
+        foreach (glob($loggingDirectory . '/*') ?: [] as $file) {
+            if (is_file($file) && !is_link($file)) {
+                unlink($file);
+            }
+        }
+        rmdir($loggingDirectory);
+    }
+    if (is_dir($documentRoot)) {
+        rmdir($documentRoot);
     }
 }

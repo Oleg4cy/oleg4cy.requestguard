@@ -36,6 +36,11 @@ class Settings
         'redis_password' => '',
         'redis_database' => '0',
     ];
+    public const LOGGING_DEFAULTS = [
+        'logging_enabled' => 'Y',
+        'logging_directory' => '',
+        'logging_retention_days' => '7',
+    ];
     public const STORAGE_DRIVERS = ['auto', 'filesystem', 'redis'];
 
     private const FIELDS = ['catalog_prefix', 'filter_segment', 'apply_segment', 'max_properties', 'max_values'];
@@ -48,6 +53,84 @@ class Settings
         }
 
         return $values;
+    }
+
+    public static function getLogging(): array
+    {
+        $values = [];
+        foreach (self::LOGGING_DEFAULTS as $name => $default) {
+            $values[$name] = Option::get(self::MODULE_ID, $name, $default);
+        }
+        return $values;
+    }
+
+    public static function validateLogging(array $values): ?string
+    {
+        if (!in_array($values['logging_enabled'] ?? null, ['Y', 'N'], true)) {
+            return 'OLEG4CY_REQUESTGUARD_LOGGING_INVALID_MODE';
+        }
+        $directory = $values['logging_directory'] ?? null;
+        if (!is_string($directory)) {
+            return 'OLEG4CY_REQUESTGUARD_LOGGING_INVALID_DIRECTORY';
+        }
+        if (self::resolveLoggingDirectory($directory) === null) {
+            return 'OLEG4CY_REQUESTGUARD_LOGGING_INVALID_DIRECTORY';
+        }
+        $days = $values['logging_retention_days'] ?? null;
+        $retentionDays = is_string($days) ? self::validateInteger($days, 1) : null;
+        if ($retentionDays === null || $retentionDays > intdiv(PHP_INT_MAX, 86400)) {
+            return 'OLEG4CY_REQUESTGUARD_LOGGING_INVALID_RETENTION';
+        }
+        return null;
+    }
+
+    /** Resolve a stored site-relative logging path, or return null when it is unsafe. */
+    public static function resolveLoggingDirectory(string $directory): ?string
+    {
+        if ($directory === '') {
+            return Logger::getDefaultDirectory();
+        }
+        if ($directory[0] !== '/' || str_contains($directory, "\0") || str_contains($directory, '\\')
+            || parse_url($directory, PHP_URL_PATH) !== $directory) {
+            return null;
+        }
+        $root = $_SERVER['DOCUMENT_ROOT'] ?? '';
+        $root = is_string($root) && $root !== '' ? realpath($root) : false;
+        if ($root === false || !is_dir($root)) {
+            return null;
+        }
+        $parts = $directory === '/' ? [] : explode('/', trim($directory, '/'));
+        foreach ($parts as $part) {
+            if ($part === '' || $part === '.' || $part === '..') {
+                return null;
+            }
+        }
+        $resolved = $root;
+        foreach ($parts as $part) {
+            $resolved .= '/' . $part;
+            if (is_link($resolved) || (file_exists($resolved) && !is_dir($resolved))) {
+                return null;
+            }
+            if (file_exists($resolved)) {
+                $real = realpath($resolved);
+                if ($real === false || ($real !== $root && !str_starts_with($real, $root . DIRECTORY_SEPARATOR))) {
+                    return null;
+                }
+            }
+        }
+        return $resolved;
+    }
+
+    public static function saveLogging(array $values): ?string
+    {
+        $error = self::validateLogging($values);
+        if ($error !== null) {
+            return $error;
+        }
+        foreach (self::LOGGING_DEFAULTS as $name => $_) {
+            Option::set(self::MODULE_ID, $name, (string) $values[$name]);
+        }
+        return null;
     }
 
     public static function getResolvedStorage(): array

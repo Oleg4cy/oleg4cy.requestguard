@@ -14,6 +14,7 @@ Loc::loadMessages(__FILE__);
 
 $profiles = ProfileRepository::list();
 $storage = Settings::getStorage();
+$logging = Settings::getLogging();
 $bitrixRedisConfig = Settings::getBitrixRedisConfig();
 $id = is_string($_GET['profile'] ?? null) ? $_GET['profile'] : '';
 $isEditor = isset($_GET['edit']) || $id !== '';
@@ -53,6 +54,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $message = $error;
             $storage = $storageValues;
             $storage['redis_password'] = '';
+        }
+        if ($action === 'save_logging') {
+            $loggingValues = [
+                'logging_enabled' => isset($_POST['logging_enabled']) ? 'Y' : 'N',
+                'logging_directory' => is_scalar($_POST['logging_directory'] ?? null) ? (string) $_POST['logging_directory'] : '',
+                'logging_retention_days' => is_scalar($_POST['logging_retention_days'] ?? null) ? (string) $_POST['logging_retention_days'] : '',
+            ];
+            $error = Settings::saveLogging($loggingValues);
+            if ($error === null) {
+                LocalRedirect($baseUrl . '&requestguard_main_tabs_active_tab=logging');
+            }
+            $message = $error;
+            $logging = $loggingValues;
         }
         $postedId = is_string($_POST['profile'] ?? null) ? $_POST['profile'] : '';
         if ($action === 'delete' && $postedId !== '') {
@@ -135,8 +149,12 @@ if ($isEditor) {
     </form>
     <?php
 } else {
-    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['requestguard_action'] ?? '') === 'save_storage') {
-        $_REQUEST['requestguard_main_tabs_active_tab'] = 'storage';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        if (($_POST['requestguard_action'] ?? '') === 'save_storage') {
+            $_REQUEST['requestguard_main_tabs_active_tab'] = 'storage';
+        } elseif (($_POST['requestguard_action'] ?? '') === 'save_logging') {
+            $_REQUEST['requestguard_main_tabs_active_tab'] = 'logging';
+        }
     }
     $mainTabs = new CAdminTabControl('requestguard_main_tabs', [
         [
@@ -149,12 +167,20 @@ if ($isEditor) {
             'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MAIN_STORAGE_TAB'),
             'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_MAIN_STORAGE_TAB'),
         ],
+        [
+            'DIV' => 'logging',
+            'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_LOGGING_TAB'),
+            'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_LOGGING_TAB'),
+        ],
     ]);
     $storageTabUrl = $baseUrl . '&requestguard_main_tabs_active_tab=storage';
+    $loggingTabUrl = $baseUrl . '&requestguard_main_tabs_active_tab=logging';
     $mainTabs->Begin();
     $mainTabs->BeginNextTab();
     require __DIR__ . '/layout/profile-list.php';
     $mainTabs->BeginNextTab();
     require __DIR__ . '/layout/storage-settings.php';
+    $mainTabs->BeginNextTab();
+    require __DIR__ . '/layout/logging-settings.php';
     $mainTabs->End();
 }

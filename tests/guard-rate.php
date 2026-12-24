@@ -83,9 +83,9 @@ function setGuardRateProfile(array $overrides = []): void
     GuardRateTestOption::$values['profile_' . $profile['id']] = json_encode($profile);
 }
 
-function guardRateLogEvents(): array
+function guardRateLogEvents(string $directory): array
 {
-    $files = glob(dirname(__DIR__) . '/logs/GuardRateTest-' . date('Y-m-d') . '.log') ?: [];
+    $files = glob($directory . '/requestguard-GuardRateTest-' . date('Y-m-d') . '.log') ?: [];
     if ($files === []) {
         return [];
     }
@@ -93,16 +93,22 @@ function guardRateLogEvents(): array
 }
 
 $storageDirectory = sys_get_temp_dir() . '/requestguard-guard-rate-' . bin2hex(random_bytes(8));
-$testLog = dirname(__DIR__) . '/logs/GuardRateTest-' . date('Y-m-d') . '.log';
-if (is_file($testLog)) {
-    unlink($testLog);
+$documentRoot = getenv('REQUESTGUARD_TEST_DOCUMENT_ROOT')
+    ?: sys_get_temp_dir() . '/requestguard-public-' . bin2hex(random_bytes(6));
+putenv('REQUESTGUARD_TEST_DOCUMENT_ROOT=' . $documentRoot);
+$_SERVER['DOCUMENT_ROOT'] = $documentRoot;
+if (!is_dir($documentRoot)) {
+    mkdir($documentRoot, 0700, true);
 }
-$_SERVER['DOCUMENT_ROOT'] = sys_get_temp_dir() . '/requestguard-public-' . bin2hex(random_bytes(6));
+$loggingDirectory = $documentRoot . '/logs';
 $_SERVER['REQUEST_URI'] = '/guard-rate/item';
 $_SERVER['REMOTE_ADDR'] = '192.0.2.10';
 GuardRateTestOption::$values = [
     'storage_resolved_driver' => 'filesystem',
     'storage_resolved_directory' => $storageDirectory,
+    'logging_enabled' => 'Y',
+    'logging_directory' => '/logs',
+    'logging_retention_days' => '7',
 ];
 
 if (($argv[1] ?? '') === 'enforce-child') {
@@ -133,10 +139,10 @@ try {
     setGuardRateProfile(['rate_limit_per_client' => '2', 'rate_limit_interval' => '60']);
     Guard::onPageStart();
     Guard::onPageStart();
-    $events = guardRateLogEvents();
+    $events = guardRateLogEvents($loggingDirectory);
     guardRateCheck(count(array_filter($events, static fn ($event) => $event['event'] === 'rate_limit_exceeded')) === 0, 'requests within limits are accepted');
     Guard::onPageStart();
-    $events = guardRateLogEvents();
+    $events = guardRateLogEvents($loggingDirectory);
     guardRateCheck(count(array_filter($events, static fn ($event) => $event['event'] === 'rate_limit_exceeded')) === 1, 'monitor mode logs violations');
 
     setGuardRateProfile(['id' => 'profile-b', 'rate_limit_per_profile' => '1', 'rate_limit_interval' => '60']);
@@ -148,19 +154,19 @@ try {
     setGuardRateProfile(['id' => 'profile-d', 'rate_limit_per_client' => '1', 'rate_limit_per_profile' => '1', 'rate_limit_interval' => '60']);
     Guard::onPageStart();
     Guard::onPageStart();
-    $events = guardRateLogEvents();
+    $events = guardRateLogEvents($loggingDirectory);
     $violations = array_values(array_filter($events, static fn ($event) => $event['event'] === 'rate_limit_exceeded'));
     $last = end($violations);
     guardRateCheck($last['exceeded'] === ['client', 'profile'], 'client and profile limits run independently and simultaneously');
 
     setGuardRateProfile(['id' => 'invalid-rate', 'rate_limit_per_client' => '-1', 'rate_limit_interval' => 'bad']);
     Guard::onPageStart();
-    $events = guardRateLogEvents();
+    $events = guardRateLogEvents($loggingDirectory);
     guardRateCheck(count(array_filter($events, static fn ($event) => ($event['event'] ?? '') === 'configuration_error' && ($event['profile_id'] ?? '') === 'invalid-rate')) === 1, 'invalid rate configuration is logged safely');
     setGuardRateProfile(['id' => 'bad-concurrency', 'rate_limit_mode' => 'monitor', 'rate_limit_per_client' => '1', 'rate_limit_interval' => '60', 'concurrency_mode' => 'invalid']);
     Guard::onPageStart();
     Guard::onPageStart();
-    $events = guardRateLogEvents();
+    $events = guardRateLogEvents($loggingDirectory);
     guardRateCheck(count(array_filter($events, static fn ($event) => ($event['event'] ?? '') === 'rate_limit_exceeded' && ($event['profile_id'] ?? '') === 'bad-concurrency')) === 1, 'invalid concurrency settings do not disable rate limiting');
 
     $storageChild = proc_open([PHP_BINARY, __FILE__, 'storage-child'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $storagePipes);
@@ -169,7 +175,7 @@ try {
     fclose($storagePipes[1]);
     fclose($storagePipes[2]);
     proc_close($storageChild);
-    $events = guardRateLogEvents();
+    $events = guardRateLogEvents($loggingDirectory);
     guardRateCheck(count(array_filter($events, static fn ($event) => ($event['event'] ?? '') === 'storage_error' && ($event['limiter'] ?? '') === 'rate')) > 0, 'unresolved storage is logged and does not cause a fatal error');
 
     // Guard::reject() exits, so run the enforcement scenario in a child PHP process.
@@ -190,7 +196,15 @@ try {
         }
         rmdir($storageDirectory);
     }
-    if (is_file($testLog)) {
-        unlink($testLog);
+    if (is_dir($loggingDirectory)) {
+        foreach (glob($loggingDirectory . '/*') ?: [] as $file) {
+            if (is_file($file) && !is_link($file)) {
+                unlink($file);
+            }
+        }
+        rmdir($loggingDirectory);
+    }
+    if (is_dir($documentRoot)) {
+        rmdir($documentRoot);
     }
 }
