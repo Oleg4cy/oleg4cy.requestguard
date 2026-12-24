@@ -34,6 +34,7 @@ $MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_PROPERTIES'] =
 $MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_VALUES'] =
     'Максимальное число значений должно быть положительным целым числом в диапазоне целых чисел PHP.';
 $MESS['OLEG4CY_REQUESTGUARD_PROFILE_NAME'] = 'Название профиля';
+$MESS['OLEG4CY_REQUESTGUARD_PROFILE_DELETE_CONFIRM'] = 'Удалить выбранный профиль?';
 $MESS['OLEG4CY_REQUESTGUARD_PROFILE_TAB'] = 'Параметры профиля';
 $MESS['OLEG4CY_REQUESTGUARD_TAB_GENERAL'] = 'Основные';
 $MESS['OLEG4CY_REQUESTGUARD_TAB_COMPLEXITY'] = 'Сложность';
