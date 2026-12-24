@@ -8,6 +8,8 @@ use Throwable;
 
 class StorageFactory
 {
+    private static FileStorage|RedisStorage|null $storage = null;
+    private static bool $storageInitializationFailed = false;
     public const REDIS_INITIALIZATION_FAILURE = 1001;
     public const FILESYSTEM_INITIALIZATION_FAILURE = 1002;
 
@@ -78,6 +80,25 @@ class StorageFactory
             return new RedisStorage(self::connectRedis($settings));
         }
         throw new RuntimeException('Resolved storage driver is invalid.');
+    }
+
+    public static function getStorage(): FileStorage|RedisStorage
+    {
+        if (self::$storage !== null) {
+            return self::$storage;
+        }
+        if (self::$storageInitializationFailed) {
+            throw new RuntimeException('Storage initialization failed.');
+        }
+
+        try {
+            self::$storage = self::create(Settings::getResolvedStorage());
+        } catch (Throwable) {
+            self::$storageInitializationFailed = true;
+            throw new RuntimeException('Storage initialization failed.');
+        }
+
+        return self::$storage;
     }
 
     public static function getDefaultDirectory(): string

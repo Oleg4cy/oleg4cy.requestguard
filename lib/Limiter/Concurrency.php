@@ -2,13 +2,87 @@
 
 namespace Oleg4cy\RequestGuard\Limiter;
 
+use Oleg4cy\RequestGuard\Logger;
+use Oleg4cy\RequestGuard\Settings;
+use Oleg4cy\RequestGuard\Storage\StorageFactory;
 use Oleg4cy\RequestGuard\Vendor\Symfony\Component\Semaphore\SemaphoreFactory;
 use Oleg4cy\RequestGuard\Vendor\Symfony\Component\Semaphore\SemaphoreInterface;
+use Throwable;
 
 class Concurrency
 {
     public function __construct(private SemaphoreFactory $semaphoreFactory)
     {
+    }
+
+    public static function handle(array $profile): bool
+    {
+        $mode = $profile['concurrency_mode'] ?? 'off';
+        if ($mode === 'off') {
+            return false;
+        }
+
+        $error = Settings::validateConcurrency($profile);
+        if ($error !== null) {
+            Logger::write($profile, 'configuration_error', [
+                'mode' => is_string($mode) ? $mode : '',
+                'limiter' => 'concurrency',
+                'error' => $error,
+            ]);
+            return false;
+        }
+
+        $clientLimit = (int) $profile['concurrency_limit_per_client'];
+        $profileLimit = (int) $profile['concurrency_limit_per_profile'];
+        $ttl = (int) $profile['concurrency_ttl'];
+        if ($clientLimit === 0 && $profileLimit === 0) {
+            return false;
+        }
+
+        try {
+            $storage = StorageFactory::getStorage();
+            $limiter = new self($storage->getSemaphoreFactory());
+            $result = $limiter->acquire(
+                (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+                (string) ($profile['id'] ?? ''),
+                $clientLimit,
+                $profileLimit,
+                (float) $ttl
+            );
+        } catch (Throwable) {
+            Logger::write($profile, 'storage_error', [
+                'limiter' => 'concurrency',
+                'mode' => $mode,
+            ]);
+            return false;
+        }
+
+        if ($result['accepted']) {
+            $semaphores = $result['semaphores'];
+            register_shutdown_function(
+                static function () use ($limiter, $semaphores, $profile): void {
+                    try {
+                        $limiter->release($semaphores);
+                    } catch (Throwable) {
+                        Logger::write($profile, 'storage_error', [
+                            'limiter' => 'concurrency',
+                            'operation' => 'release',
+                        ]);
+                    }
+                }
+            );
+            return false;
+        }
+
+        Logger::write($profile, 'concurrency_limit_exceeded', [
+            'mode' => $mode,
+            'exceeded' => $result['exceeded'],
+            'client_limit' => $clientLimit,
+            'profile_limit' => $profileLimit,
+            'ttl_seconds' => $ttl,
+        ]);
+
+        return $mode === 'enforce';
     }
 
     /** @return array{accepted: bool, exceeded: array<int, string>, semaphores: array<string, SemaphoreInterface>} */

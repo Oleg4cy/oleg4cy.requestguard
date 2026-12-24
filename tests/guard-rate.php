@@ -53,6 +53,7 @@ require dirname(__DIR__) . '/lib/Storage/RedisStorage.php';
 require dirname(__DIR__) . '/lib/Storage/StorageFactory.php';
 require dirname(__DIR__) . '/lib/Limiter/Complexity.php';
 require dirname(__DIR__) . '/lib/Limiter/Rate.php';
+require dirname(__DIR__) . '/lib/Limiter/Concurrency.php';
 require dirname(__DIR__) . '/lib/Guard.php';
 
 function guardRateCheck(bool $condition, string $message): void
@@ -110,6 +111,15 @@ if (($argv[1] ?? '') === 'enforce-child') {
     Guard::onPageStart();
     exit(9);
 }
+if (($argv[1] ?? '') === 'storage-child') {
+    setGuardRateProfile(['id' => 'broken-storage', 'rate_limit_per_client' => '1', 'rate_limit_interval' => '60']);
+    GuardRateTestOption::$values['storage_resolved_driver'] = 'filesystem';
+    GuardRateTestOption::$values['storage_resolved_directory'] = '/proc/requestguard-unavailable';
+    Guard::onPageStart();
+    GuardRateTestOption::$values['storage_resolved_driver'] = 'unknown';
+    Guard::onPageStart();
+    exit;
+}
 
 try {
     setGuardRateProfile(['rate_limit_mode' => 'off', 'rate_limit_per_client' => '1']);
@@ -153,12 +163,12 @@ try {
     $events = guardRateLogEvents();
     guardRateCheck(count(array_filter($events, static fn ($event) => ($event['event'] ?? '') === 'rate_limit_exceeded' && ($event['profile_id'] ?? '') === 'bad-concurrency')) === 1, 'invalid concurrency settings do not disable rate limiting');
 
-    setGuardRateProfile(['id' => 'broken-storage', 'rate_limit_per_client' => '1', 'rate_limit_interval' => '60']);
-    GuardRateTestOption::$values['storage_resolved_driver'] = 'filesystem';
-    GuardRateTestOption::$values['storage_resolved_directory'] = '/proc/requestguard-unavailable';
-    Guard::onPageStart();
-    GuardRateTestOption::$values['storage_resolved_driver'] = 'unknown';
-    Guard::onPageStart();
+    $storageChild = proc_open([PHP_BINARY, __FILE__, 'storage-child'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $storagePipes);
+    fclose($storagePipes[0]);
+    stream_get_contents($storagePipes[1]);
+    fclose($storagePipes[1]);
+    fclose($storagePipes[2]);
+    proc_close($storageChild);
     $events = guardRateLogEvents();
     guardRateCheck(count(array_filter($events, static fn ($event) => ($event['event'] ?? '') === 'storage_error' && ($event['limiter'] ?? '') === 'rate')) > 0, 'unresolved storage is logged and does not cause a fatal error');
 

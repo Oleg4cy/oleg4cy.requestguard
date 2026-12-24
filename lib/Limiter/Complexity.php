@@ -3,9 +3,50 @@
 namespace Oleg4cy\RequestGuard\Limiter;
 
 use Oleg4cy\RequestGuard\ProfileMatcher;
+use Oleg4cy\RequestGuard\Logger;
+use Oleg4cy\RequestGuard\Settings;
 
 class Complexity
 {
+    public static function handle(array $profile, string $uri): bool
+    {
+        $mode = $profile['complexity_mode'] ?? 'off';
+        if ($mode === 'off') {
+            return false;
+        }
+
+        $error = Settings::validateComplexity($profile);
+        if ($error !== null) {
+            Logger::write($profile, 'configuration_error', [
+                'mode' => $mode,
+                'error' => $error,
+            ]);
+            return false;
+        }
+
+        $counts = self::measure(
+            $uri,
+            $profile['catalog_prefix'],
+            $profile['filter_segment'],
+            $profile['apply_segment']
+        );
+        $maxProperties = (int) $profile['max_properties'];
+        $maxValues = (int) $profile['max_values'];
+        if (!self::exceeds($counts, $maxProperties, $maxValues)) {
+            return false;
+        }
+
+        Logger::write($profile, 'complexity_limit_exceeded', [
+            'mode' => $mode,
+            'properties' => $counts['properties'],
+            'values' => $counts['values'],
+            'max_properties' => $maxProperties,
+            'max_values' => $maxValues,
+        ]);
+
+        return $mode !== 'monitor';
+    }
+
     public static function measure(
         string $path,
         string $catalogPrefix,
