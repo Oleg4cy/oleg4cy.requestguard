@@ -51,10 +51,31 @@ class oleg4cy_requestguard extends CModule
                 "Oleg4cy\\RequestGuard\\Guard",
                 "onPageStart"
             );
+            $step = 'register OnProlog event';
+            EventManager::getInstance()->registerEventHandlerCompatible(
+                "main",
+                "OnProlog",
+                $this->MODULE_ID,
+                "Oleg4cy\\RequestGuard\\Guard",
+                "onProlog"
+            );
+            $step = 'install module JavaScript';
+            if (!CopyDirFiles(
+                __DIR__ . "/js/oleg4cy.requestguard",
+                $_SERVER["DOCUMENT_ROOT"] . "/local/js/oleg4cy.requestguard",
+                true,
+                true
+            )) {
+                throw new \RuntimeException('CopyDirFiles returned false.');
+            }
         } catch (\Throwable $exception) {
             EventManager::getInstance()->unRegisterEventHandler(
                 "main", "OnPageStart", $this->MODULE_ID, "Oleg4cy\\RequestGuard\\Guard", "onPageStart"
             );
+            EventManager::getInstance()->unRegisterEventHandler(
+                "main", "OnProlog", $this->MODULE_ID, "Oleg4cy\\RequestGuard\\Guard", "onProlog"
+            );
+            self::removeModuleJavaScript();
             \CAgent::RemoveAgent('\\Oleg4cy\\RequestGuard\\Log\\Logger::cleanup();', $this->MODULE_ID);
             ModuleManager::unRegisterModule($this->MODULE_ID);
             $reason = strip_tags($exception->getMessage());
@@ -86,6 +107,18 @@ class oleg4cy_requestguard extends CModule
         }
     }
 
+    private static function removeModuleJavaScript(): void
+    {
+        $directory = rtrim((string) $_SERVER["DOCUMENT_ROOT"], "/") . "/local/js/oleg4cy.requestguard";
+        $file = $directory . "/notifications.js";
+        if (is_file($file) || is_link($file)) {
+            @unlink($file);
+        }
+        if (is_dir($directory)) {
+            @rmdir($directory);
+        }
+    }
+
     public function DoUninstall()
     {
         global $APPLICATION;
@@ -101,6 +134,14 @@ class oleg4cy_requestguard extends CModule
             "Oleg4cy\\RequestGuard\\Guard",
             "onPageStart"
         );
+        EventManager::getInstance()->unRegisterEventHandler(
+            "main",
+            "OnProlog",
+            $this->MODULE_ID,
+            "Oleg4cy\\RequestGuard\\Guard",
+            "onProlog"
+        );
+        self::removeModuleJavaScript();
         ModuleManager::unRegisterModule($this->MODULE_ID);
     }
 }
