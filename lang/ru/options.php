@@ -19,20 +19,14 @@ $MESS['OLEG4CY_REQUESTGUARD_MODE_ENFORCE'] = 'Блокировка';
 $MESS['OLEG4CY_REQUESTGUARD_SAVE'] = 'Сохранить';
 $MESS['OLEG4CY_REQUESTGUARD_REQUIRED_CATALOG_PREFIX'] = 'Укажите допустимое значение поля «Префикс раздела сайта».';
 $MESS['OLEG4CY_REQUESTGUARD_REQUIRED_FILTER_SEGMENT'] = 'Укажите допустимое значение поля «Сегмент начала фильтра в URL».';
-$MESS['OLEG4CY_REQUESTGUARD_REQUIRED_APPLY_SEGMENT'] =
-    'Укажите допустимое значение поля «Завершающий сегмент фильтра в URL».';
-$MESS['OLEG4CY_REQUESTGUARD_REQUIRED_MAX_PROPERTIES'] =
-    'Укажите допустимое значение поля «Максимальное число свойств».';
+$MESS['OLEG4CY_REQUESTGUARD_REQUIRED_APPLY_SEGMENT'] = 'Укажите допустимое значение поля «Завершающий сегмент фильтра в URL».';
+$MESS['OLEG4CY_REQUESTGUARD_REQUIRED_MAX_PROPERTIES'] = 'Укажите допустимое значение поля «Максимальное число свойств».';
 $MESS['OLEG4CY_REQUESTGUARD_REQUIRED_MAX_VALUES'] = 'Укажите допустимое значение поля «Максимальное число значений».';
 $MESS['OLEG4CY_REQUESTGUARD_INVALID_CATALOG_PREFIX'] = 'Префикс раздела сайта должен быть абсолютным путём URL.';
-$MESS['OLEG4CY_REQUESTGUARD_INVALID_FILTER_SEGMENT'] =
-    'Сегмент начала фильтра в URL должен состоять из одного сегмента пути.';
-$MESS['OLEG4CY_REQUESTGUARD_INVALID_APPLY_SEGMENT'] =
-    'Завершающий сегмент фильтра в URL должен состоять из одного сегмента пути.';
-$MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_PROPERTIES'] =
-    'Максимальное число свойств должно быть положительным целым числом в диапазоне целых чисел PHP.';
-$MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_VALUES'] =
-    'Максимальное число значений должно быть положительным целым числом в диапазоне целых чисел PHP.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_FILTER_SEGMENT'] = 'Сегмент начала фильтра в URL должен состоять из одного сегмента пути.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_APPLY_SEGMENT'] = 'Завершающий сегмент фильтра в URL должен состоять из одного сегмента пути.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_PROPERTIES'] = 'Максимальное число свойств должно быть положительным целым числом в диапазоне целых чисел PHP.';
+$MESS['OLEG4CY_REQUESTGUARD_INVALID_MAX_VALUES'] = 'Максимальное число значений должно быть положительным целым числом в диапазоне целых чисел PHP.';
 $MESS['OLEG4CY_REQUESTGUARD_PROFILE_NAME'] = 'Название профиля';
 $MESS['OLEG4CY_REQUESTGUARD_PROFILE_DELETE_CONFIRM'] = 'Удалить выбранный профиль?';
 $MESS['OLEG4CY_REQUESTGUARD_PROFILE_TAB'] = 'Параметры профиля';
