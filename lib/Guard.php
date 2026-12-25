@@ -171,6 +171,8 @@ class Guard
 
     private static function renderTemplatePage(string $layout): bool
     {
+        global $MESS;
+
         $documentRoot = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
         $templatePath = defined('SITE_TEMPLATE_PATH') ? (string) SITE_TEMPLATE_PATH : '';
         if ($documentRoot === false || $templatePath === '' || $templatePath[0] !== '/' || !is_file($layout)) {
