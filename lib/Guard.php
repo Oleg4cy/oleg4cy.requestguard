@@ -38,22 +38,30 @@ class Guard
         }
 
         if (Rate::handle($profile)) {
-            self::reject(429, 'Too many requests.');
+            self::rejectTooManyRequests();
+            return;
         }
 
         if (Concurrency::handle($profile)) {
-            self::reject(429, 'Too many concurrent requests.');
+            self::rejectTooManyRequests();
         }
     }
 
     /** Runs from main:OnProlog, after the public prolog has selected the site template. */
     public static function onProlog(): void
     {
+        if (!empty($GLOBALS['OLEG4CY_REQUESTGUARD_RENDERING_TEMPLATE'])) {
+            return;
+        }
+
         Extension::load('ui.notification');
         Asset::getInstance()->addJs('/local/js/oleg4cy.requestguard/notifications.js');
 
         if (!empty($GLOBALS['OLEG4CY_REQUESTGUARD_COMPLEXITY_ERROR'])) {
             self::renderComplexityError();
+        }
+        if (!empty($GLOBALS['OLEG4CY_REQUESTGUARD_TOO_MANY_REQUESTS'])) {
+            self::renderTooManyRequests();
         }
     }
 
@@ -77,31 +85,128 @@ class Guard
         }
     }
 
-    private static function renderComplexityError(): void
+    private static function rejectTooManyRequests(): void
     {
-        global $APPLICATION;
-
-        self::setComplexityHeaders();
-        if (isset($APPLICATION)) {
-            $APPLICATION->RestartBuffer();
+        if (!headers_sent()) {
+            http_response_code(429);
+            header('X-RequestGuard-Error: too_many_requests');
+            header('Cache-Control: no-store');
         }
 
-        $documentRoot = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
-        $templateHeader = $documentRoot . SITE_TEMPLATE_PATH . '/header.php';
-        $templateFooter = $documentRoot . SITE_TEMPLATE_PATH . '/footer.php';
-        if (!is_file($templateHeader) || !is_file($templateFooter)) {
-            // A navigation error must not fall through and execute the blocked page.
-            http_response_code(400);
-            echo htmlspecialcharsbx((string) Loc::getMessage('OLEG4CY_REQUESTGUARD_COMPLEXITY_LIMIT_EXCEEDED'));
+        Loc::loadMessages(__FILE__);
+        if (self::isBrowserNavigation()) {
+            if (self::canDeferToPublicProlog()) {
+                $GLOBALS['OLEG4CY_REQUESTGUARD_TOO_MANY_REQUESTS'] = true;
+                return;
+            }
+
+            self::restartApplicationBuffer();
+            self::renderStandaloneTooManyRequests();
             exit;
         }
 
+        self::restartApplicationBuffer();
+        if (!headers_sent()) {
+            header('Content-Type: text/plain; charset=UTF-8');
+        }
+        $message = Loc::getMessage('OLEG4CY_REQUESTGUARD_TOO_MANY_REQUESTS_DESCRIPTION');
+        echo is_string($message) && trim($message) !== ''
+            ? $message
+            : 'Пожалуйста, попробуйте немного позже.';
+        exit;
+    }
+
+    private static function renderComplexityError(): void
+    {
+        self::setComplexityHeaders();
+        unset($GLOBALS['OLEG4CY_REQUESTGUARD_COMPLEXITY_ERROR']);
+        $GLOBALS['OLEG4CY_REQUESTGUARD_RENDERING_TEMPLATE'] = true;
+        if (!self::renderTemplatePage(dirname(__DIR__) . '/layout/complexity-error.php')) {
+            unset($GLOBALS['OLEG4CY_REQUESTGUARD_RENDERING_TEMPLATE']);
+            self::restartApplicationBuffer();
+            Loc::loadMessages(__FILE__);
+            $message = Loc::getMessage('OLEG4CY_REQUESTGUARD_COMPLEXITY_LIMIT_EXCEEDED');
+            echo htmlspecialchars((string) $message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+        exit;
+    }
+
+    private static function canDeferToPublicProlog(): bool
+    {
+        if (!defined('START_EXEC_PROLOG_BEFORE_1')) {
+            return false;
+        }
+        if (!function_exists('GetModuleEvents')) {
+            return false;
+        }
+
+        foreach (GetModuleEvents('main', 'OnProlog', true) as $event) {
+            if (($event['TO_CLASS'] ?? '') === self::class && ($event['TO_METHOD'] ?? '') === 'onProlog') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function renderTooManyRequests(): void
+    {
+        unset($GLOBALS['OLEG4CY_REQUESTGUARD_TOO_MANY_REQUESTS']);
+        $GLOBALS['OLEG4CY_REQUESTGUARD_RENDERING_TEMPLATE'] = true;
+        if (!self::renderTemplatePage(dirname(__DIR__) . '/layout/too-many-requests.php')) {
+            unset($GLOBALS['OLEG4CY_REQUESTGUARD_RENDERING_TEMPLATE']);
+            self::restartApplicationBuffer();
+            self::renderStandaloneTooManyRequests();
+        }
+        exit;
+    }
+
+    private static function renderStandaloneTooManyRequests(): void
+    {
+        if (!headers_sent()) {
+            header('Content-Type: text/html; charset=UTF-8');
+        }
+        include dirname(__DIR__) . '/layout/too-many-requests.php';
+    }
+
+    private static function renderTemplatePage(string $layout): bool
+    {
+        $documentRoot = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+        $templatePath = defined('SITE_TEMPLATE_PATH') ? (string) SITE_TEMPLATE_PATH : '';
+        if ($documentRoot === false || $templatePath === '' || $templatePath[0] !== '/' || !is_file($layout)) {
+            return false;
+        }
+
+        $templateDirectory = realpath($documentRoot . $templatePath);
+        if ($templateDirectory === false
+            || !str_starts_with($templateDirectory, $documentRoot . DIRECTORY_SEPARATOR)
+        ) {
+            return false;
+        }
+        $templateHeader = $templateDirectory . '/header.php';
+        $templateFooter = $templateDirectory . '/footer.php';
+        if (!is_file($templateHeader) || !is_readable($templateHeader)
+            || !is_file($templateFooter) || !is_readable($templateFooter)
+        ) {
+            return false;
+        }
+
+        self::restartApplicationBuffer();
         Asset::getInstance()->startTarget('TEMPLATE');
         include $templateHeader;
         Asset::getInstance()->startTarget('PAGE');
-        include dirname(__DIR__) . '/layout/complexity-error.php';
+        include $layout;
         include $templateFooter;
-        exit;
+        return true;
+    }
+
+    private static function restartApplicationBuffer(): void
+    {
+        global $APPLICATION;
+
+        if (isset($APPLICATION)) {
+            $APPLICATION->RestartBuffer();
+        }
     }
 
     private static function reject(
