@@ -46,7 +46,19 @@ if (!class_exists(\Bitrix\Main\Config\Configuration::class)) {
 require dirname(__DIR__) . '/lib/Settings.php';
 require dirname(__DIR__) . '/lib/ProfileMatcher.php';
 require dirname(__DIR__) . '/lib/ProfileRepository.php';
-require dirname(__DIR__) . '/lib/Logger.php';
+class GuardRateLogRepository
+{
+    public function insert(array $record): void
+    {
+        $path = getenv('REQUESTGUARD_LOG_CAPTURE');
+        if (is_string($path) && $path !== '') {
+            file_put_contents($path, json_encode($record, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . PHP_EOL, FILE_APPEND | LOCK_EX);
+        }
+    }
+}
+class_alias(GuardRateLogRepository::class, \Oleg4cy\RequestGuard\Log\Repository::class);
+
+require dirname(__DIR__) . '/lib/Log/Logger.php';
 require dirname(__DIR__) . '/lib/Storage/FileSemaphoreStore.php';
 require dirname(__DIR__) . '/lib/Storage/FileStorage.php';
 require dirname(__DIR__) . '/lib/Storage/RedisStorage.php';
@@ -83,13 +95,21 @@ function setGuardRateProfile(array $overrides = []): void
     GuardRateTestOption::$values['profile_' . $profile['id']] = json_encode($profile);
 }
 
-function guardRateLogEvents(string $directory): array
+function guardRateLogEvents(string $directory = ''): array
 {
-    $files = glob($directory . '/requestguard-GuardRateTest-' . date('Y-m-d') . '.log') ?: [];
-    if ($files === []) {
+    $path = getenv('REQUESTGUARD_LOG_CAPTURE');
+    if (!is_string($path) || !is_file($path)) {
         return [];
     }
-    return array_map(static fn ($line) => json_decode($line, true), file($files[0], FILE_IGNORE_NEW_LINES));
+    $rows = array_map(static fn ($line) => json_decode($line, true), file($path, FILE_IGNORE_NEW_LINES));
+    return array_map(static function ($row) {
+        $details = json_decode($row['DETAILS'] ?? '{}', true);
+        return array_merge(is_array($details) ? $details : [], [
+            'event' => $row['EVENT'] ?? '',
+            'profile_id' => $row['PROFILE_ID'] ?? '',
+            'profile_name' => $row['PROFILE_NAME'] ?? '',
+        ]);
+    }, $rows);
 }
 
 $storageDirectory = sys_get_temp_dir() . '/requestguard-guard-rate-' . bin2hex(random_bytes(8));
@@ -101,13 +121,14 @@ if (!is_dir($documentRoot)) {
     mkdir($documentRoot, 0700, true);
 }
 $loggingDirectory = $documentRoot . '/logs';
+$logCapture = getenv('REQUESTGUARD_LOG_CAPTURE') ?: sys_get_temp_dir() . '/requestguard-log-capture-' . bin2hex(random_bytes(6));
+putenv('REQUESTGUARD_LOG_CAPTURE=' . $logCapture);
 $_SERVER['REQUEST_URI'] = '/guard-rate/item';
 $_SERVER['REMOTE_ADDR'] = '192.0.2.10';
 GuardRateTestOption::$values = [
     'storage_resolved_driver' => 'filesystem',
     'storage_resolved_directory' => $storageDirectory,
     'logging_enabled' => 'Y',
-    'logging_directory' => '/logs',
     'logging_retention_days' => '7',
 ];
 
@@ -196,14 +217,7 @@ try {
         }
         rmdir($storageDirectory);
     }
-    if (is_dir($loggingDirectory)) {
-        foreach (glob($loggingDirectory . '/*') ?: [] as $file) {
-            if (is_file($file) && !is_link($file)) {
-                unlink($file);
-            }
-        }
-        rmdir($loggingDirectory);
-    }
+    @unlink($logCapture);
     if (is_dir($documentRoot)) {
         rmdir($documentRoot);
     }

@@ -58,7 +58,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($action === 'save_logging') {
             $loggingValues = [
                 'logging_enabled' => isset($_POST['logging_enabled']) ? 'Y' : 'N',
-                'logging_directory' => is_scalar($_POST['logging_directory'] ?? null) ? (string) $_POST['logging_directory'] : '',
                 'logging_retention_days' => is_scalar($_POST['logging_retention_days'] ?? null) ? (string) $_POST['logging_retention_days'] : '',
             ];
             $error = Settings::saveLogging($loggingValues);
@@ -172,6 +171,11 @@ if ($isEditor) {
             'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_LOGGING_TAB'),
             'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_LOGGING_TAB'),
         ],
+        [
+            'DIV' => 'logs',
+            'TAB' => Loc::getMessage('OLEG4CY_REQUESTGUARD_LOGS_TAB'),
+            'TITLE' => Loc::getMessage('OLEG4CY_REQUESTGUARD_LOGS_TAB'),
+        ],
     ]);
     $storageTabUrl = $baseUrl . '&requestguard_main_tabs_active_tab=storage';
     $loggingTabUrl = $baseUrl . '&requestguard_main_tabs_active_tab=logging';
@@ -182,5 +186,7 @@ if ($isEditor) {
     require __DIR__ . '/layout/storage-settings.php';
     $mainTabs->BeginNextTab();
     require __DIR__ . '/layout/logging-settings.php';
+    $mainTabs->BeginNextTab();
+    require __DIR__ . '/layout/log-list.php';
     $mainTabs->End();
 }

@@ -2,7 +2,7 @@
 
 namespace Oleg4cy\RequestGuard\Limiter;
 
-use Oleg4cy\RequestGuard\Logger;
+use Oleg4cy\RequestGuard\Log\Logger;
 use Oleg4cy\RequestGuard\Settings;
 use Oleg4cy\RequestGuard\Storage\StorageFactory;
 use Throwable;

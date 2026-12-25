@@ -3,7 +3,7 @@
 namespace Oleg4cy\RequestGuard\Limiter;
 
 use Oleg4cy\RequestGuard\ProfileMatcher;
-use Oleg4cy\RequestGuard\Logger;
+use Oleg4cy\RequestGuard\Log\Logger;
 use Oleg4cy\RequestGuard\Settings;
 
 class Complexity

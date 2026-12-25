@@ -1,8 +1,12 @@
 <?php
 
 use Bitrix\Main\EventManager;
+use Bitrix\Main\Loader;
 use Bitrix\Main\Localization\Loc;
 use Bitrix\Main\ModuleManager;
+use Oleg4cy\RequestGuard\Log\Logger;
+use Oleg4cy\RequestGuard\Log\Repository;
+use Oleg4cy\RequestGuard\Settings;
 
 Loc::loadMessages(__FILE__);
 
@@ -27,14 +31,59 @@ class oleg4cy_requestguard extends CModule
             return false;
         }
 
-        ModuleManager::registerModule($this->MODULE_ID);
-        EventManager::getInstance()->registerEventHandlerCompatible(
-            "main",
-            "OnPageStart",
-            $this->MODULE_ID,
-            "Oleg4cy\\RequestGuard\\Guard",
-            "onPageStart"
-        );
+        $step = 'register module';
+        try {
+            ModuleManager::registerModule($this->MODULE_ID);
+            $step = 'load module';
+            if (!Loader::includeModule($this->MODULE_ID)) {
+                throw new \RuntimeException('Loader::includeModule returned false.');
+            }
+
+            $step = 'create logging table';
+            Repository::createTable();
+            $step = 'register cleanup agent';
+            self::registerCleanupAgent();
+            $step = 'register OnPageStart event';
+            EventManager::getInstance()->registerEventHandlerCompatible(
+                "main",
+                "OnPageStart",
+                $this->MODULE_ID,
+                "Oleg4cy\\RequestGuard\\Guard",
+                "onPageStart"
+            );
+        } catch (\Throwable $exception) {
+            EventManager::getInstance()->unRegisterEventHandler(
+                "main", "OnPageStart", $this->MODULE_ID, "Oleg4cy\\RequestGuard\\Guard", "onPageStart"
+            );
+            \CAgent::RemoveAgent('\\Oleg4cy\\RequestGuard\\Log\\Logger::cleanup();', $this->MODULE_ID);
+            ModuleManager::unRegisterModule($this->MODULE_ID);
+            $reason = strip_tags($exception->getMessage());
+            $reason = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $reason) ?? '';
+            $reason = htmlspecialcharsbx(trim(substr($reason, 0, 240)));
+            if ($reason === '') {
+                $reason = get_class($exception);
+            }
+            $APPLICATION->ThrowException(strtr(
+                (string) Loc::getMessage('OLEG4CY_REQUESTGUARD_INSTALL_LOGGING_FAILURE'),
+                ['#STEP#' => $step, '#REASON#' => $reason]
+            ));
+            return false;
+        }
+    }
+
+    private static function registerCleanupAgent(): void
+    {
+        $callback = '\\Oleg4cy\\RequestGuard\\Log\\Logger::cleanup();';
+        $result = \CAgent::GetList([], ['NAME' => $callback, 'MODULE_ID' => Settings::MODULE_ID]);
+        if ($result->Fetch()) {
+            return;
+        }
+
+        $nextExec = Logger::initialExecutionDate();
+        $id = \CAgent::AddAgent($callback, Settings::MODULE_ID, 'Y', 86400, '', 'Y', $nextExec, 100, false, false);
+        if (!$id) {
+            throw new \RuntimeException('CAgent::AddAgent returned no agent ID.');
+        }
     }
 
     public function DoUninstall()
@@ -44,6 +93,7 @@ class oleg4cy_requestguard extends CModule
             return false;
         }
 
+        \CAgent::RemoveAgent('\\Oleg4cy\\RequestGuard\\Log\\Logger::cleanup();', $this->MODULE_ID);
         EventManager::getInstance()->unRegisterEventHandler(
             "main",
             "OnPageStart",
